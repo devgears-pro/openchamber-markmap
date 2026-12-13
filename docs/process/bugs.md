@@ -18,7 +18,7 @@ Never attach a real user document. Reduce the case to synthetic Markdown.
 
 ## Regression test first
 
-1. Add or reuse a requirement ID in `docs/requirements.md`.
+1. Add or reuse a user requirement (`UR-x`) and a behavior requirement (`R-xx`) in `docs/requirements.md`.
 2. Write a test with `[R-xx]` in its name that reproduces the defect.
 3. Run the smallest command that executes the test and capture the red output.
 4. Confirm the failure is the reported one, not a setup error.

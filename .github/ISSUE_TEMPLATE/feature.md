@@ -14,7 +14,7 @@ As a ROLE, I want OUTCOME, so that REASON.
 
 ## Requirement
 
-- `R-xx`, or a proposal for `docs/requirements.md`:
+- `UR-x` and `R-xx`, or a proposal for `docs/requirements.md`:
 
 ## Scope
 

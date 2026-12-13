@@ -2,7 +2,7 @@
 
 ## Requirement
 
-- [ ] Requirement ID is in `docs/requirements.md`.
+- [ ] The `UR-x` parent and `R-xx` behavior requirement are in `docs/requirements.md`.
 - [ ] The test name contains `[R-xx]`.
 - [ ] For a bug, the failing regression test was posted before the fix.
 
@@ -18,5 +18,6 @@
 - [ ] `bun run verify`
 - [ ] `bun run test:acceptance` for rendering changes
 - [ ] `editor/main.js` is rebuilt and committed
+- [ ] `docs/trace.md` is regenerated and committed
 - [ ] The closing presentation is on the issue for a visual change
 - [ ] No real user data, secrets, or generated reports are committed

@@ -12,11 +12,11 @@ This repository uses a small, deterministic loop: requirement, failing test, min
 
 ## Planning
 
-A feature or task is a GitHub issue from the feature template: a story (`As a ROLE, I want OUTCOME, so that REASON`), acceptance criteria, the `R-xx` it adds or changes, and scope. Acceptance criteria are testable statements, one per line.
+A feature or task is a GitHub issue from the feature template: a story (`As a ROLE, I want OUTCOME, so that REASON`), acceptance criteria, the `UR-x` and `R-xx` it adds or changes, and scope. Acceptance criteria are testable statements, one per line.
 
 A story joins one version milestone when it is planned, grouped by theme rather than date. A new feature joins the milestone whose theme fits; do not renumber or shift versions. Release mechanics are in [`releases.md`](releases.md). The roadmap is [issue #3](https://github.com/devgears-pro/openchamber-markmap/issues/3): one row per release, the release themes, and the 1.0 criteria. Do not mirror milestones or criteria in the repository.
 
-The issue owns the outcome; [`requirements.md`](../requirements.md) owns the behavior; tests own the proof. Do not restate the requirement in the issue.
+The issue owns the outcome; [`requirements.md`](../requirements.md) owns the intent and behavior; tests own the proof. Do not restate the requirement in the issue.
 
 ## Decision records
 
@@ -47,14 +47,14 @@ Do not restate the requirement or walk through the code. Do not rewrite an accep
 
 ## Steps
 
-1. **Define the requirement.** Add or reuse an ID in `docs/requirements.md`. State the observable behavior, not the implementation.
+1. **Define the requirement.** Add or reuse a `UR-x` user requirement and an `R-xx` behavior requirement in `docs/requirements.md`. State the observable behavior, not the implementation, and nest the behavior under its user requirement. Add `[UR-x]` to the heading only for an extra parent.
 2. **Write the failing test.** Put `[R-xx]` in the test name. Run the smallest test command and keep the red output for the report.
 3. **Implement the minimum.** Change only what the test needs. Keep the Markmap packages responsible for parsing, layout, and drawing.
 4. **Refactor with the test green.** Remove duplication and dead code. Do not add comments.
-5. **Run the gate.** `bun run verify` must pass. It includes typecheck, lint, requirement traceability, build, stale-bundle check, reproducible build check, and 100% coverage.
+5. **Run the gate.** `bun run verify` must pass. It includes typecheck, lint, requirement traceability, trace freshness, build, stale-bundle check, reproducible build check, and 100% coverage.
 6. **Run acceptance when rendering changes.** `bun run test:acceptance` drives a real browser and the real Markmap packages.
 7. **Rebuild the artifact.** `bun run build` updates `editor/main.js` and `chat/main.js`; commit both with the source.
-8. **Update docs and traceability.** Keep the README and `docs/` aligned with the behavior, and `docs/requirements.md` aligned with the tests.
+8. **Update docs.** Keep the README and `docs/` aligned with the behavior. Run `bun run check:requirements` and commit `docs/trace.md` when it changes.
 9. **Review before the PR.** Start two fresh subagents: a core review of the code, and a design review of the solution and its architecture against the original story and its decision. Give both the story, the ADR when one exists, and the code. Address findings before opening the PR.
 10. **Report evidence.** Use the chat report below.
 
@@ -97,6 +97,7 @@ After the PR merges, post the closing proof on the issue and close it. A merged 
 | Docs             | `bun run lint:docs`          | yes          |
 | Dead code        | `bun run check:dead-code`    | yes          |
 | Requirements     | `bun run check:requirements` | yes          |
+| Trace freshness  | `bun run check:trace-fresh`  | yes          |
 | Conventions      | `bun run check:conventions`  | yes          |
 | Bundle freshness | `bun run check:bundle-fresh` | yes          |
 | Reproducibility  | `bun run check:reproducible` | yes          |
@@ -123,11 +124,11 @@ After the PR merges, post the closing proof on the issue and close it. A merged 
 
 ## Definition of done
 
-- Requirement and test are mapped.
+- The generated `docs/trace.md` is fresh.
 - `bun run verify` is green.
 - Acceptance is green when rendering changed.
 - `editor/main.js` is rebuilt and committed.
-- Docs and traceability are updated.
+- Docs are updated and `docs/trace.md` is committed.
 - Core and design reviews are addressed.
 - README screenshots are uploaded to GitHub for visible UI changes.
 - Release steps are in [`releases.md`](releases.md).
