@@ -1,6 +1,6 @@
 # Requirements
 
-The tree is the contract for this extension. Every requirement has an ID, and every ID appears in at least one automated test name. `bun run check:requirements` fails when an ID is missing, unknown, or unused.
+The tree is the contract for this extension. Every requirement has an ID, and every ID appears in at least one automated test name. `bun run check:requirements` fails when an ID is missing, unknown, or unused, or when the traceability table disagrees with the tests.
 
 ## Experience principles
 
@@ -176,43 +176,43 @@ A standalone CLI script validates Markmap files for convention issues defined by
 
 ## Traceability
 
-| Requirement | Tests                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| R-01        | `tests/manifest.test.ts`                                                                                                  |
-| R-02        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, `tests/options.test.ts`, `tests/zoom.test.ts`, acceptance              |
-| R-03        | `tests/markmap-view.test.ts`, acceptance                                                                                  |
-| R-04        | `tests/app.test.ts`, acceptance                                                                                           |
-| R-05        | `tests/app.test.ts`, `tests/markmap-view.test.ts`                                                                         |
-| R-06        | `tests/app.test.ts`                                                                                                       |
-| R-07        | `tests/main.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`                                                   |
-| R-08        | `tests/bundle.test.ts`                                                                                                    |
-| R-09        | `tests/app.test.ts`, `scripts/check-reproducible.ts`                                                                      |
-| R-10        | acceptance                                                                                                                |
-| R-11        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                             |
-| R-12        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                             |
-| R-13        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                             |
-| R-14        | `tests/gestures.test.ts`, acceptance                                                                                      |
-| R-15        | acceptance                                                                                                                |
-| R-16        | `tests/markmap-view.test.ts`, acceptance                                                                                  |
-| R-17        | `tests/markmap-view.test.ts`, `tests/app.test.ts`                                                                         |
-| R-18        | `tests/markers.test.ts`, `tests/marker-menu.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance       |
-| R-19        | acceptance                                                                                                                |
-| R-20        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                             |
-| R-21        | `tests/clipboard.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                       |
-| R-22        | `tests/layout-menu.test.ts`, `tests/app.test.ts`, acceptance                                                              |
-| R-23        | `tests/manifest.test.ts`                                                                                                  |
-| R-24        | `tests/chat.test.ts`, `tests/chat-main.test.ts`, `tests/preview.test.ts`, acceptance                                      |
-| R-25        | `tests/bundle.test.ts`                                                                                                    |
-| R-26        | `tests/notes-menu.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`, `tests/clipboard.test.ts`, acceptance      |
-| R-27        | `tests/toolbar.test.ts`, `tests/layout-menu.test.ts`, `tests/marker-menu.test.ts`, `tests/notes-menu.test.ts`, acceptance |
-| R-28        | `tests/acceptance/markmap.spec.ts`                                                                                        |
-| R-29        | `tests/acceptance/markmap.spec.ts`                                                                                        |
-| R-30        | `tests/acceptance/markmap.spec.ts`                                                                                        |
-| R-31        | `tests/acceptance/markmap.spec.ts`                                                                                        |
-| R-32        | `tests/options.test.ts`, `tests/acceptance/theme.spec.ts`                                                                 |
-| R-33        | `tests/zoom.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                            |
-| R-34        | `tests/graph.test.ts`, acceptance                                                                                         |
-| R-35        | `tests/acceptance/markmap.spec.ts`                                                                                        |
-| R-36        | `tests/group-menu.test.ts`, `tests/graph.test.ts`, `tests/markmap-view.test.ts`, `tests/app.test.ts`, acceptance          |
-| R-37        | `tests/relationship-arrows.test.ts`, acceptance                                                                           |
-| R-38        | `tests/conventions.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`                                            |
+| Requirement | Tests                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-01        | `tests/manifest.test.ts`                                                                                                                              |
+| R-02        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, `tests/options.test.ts`, `tests/styles.test.ts`, `tests/zoom.test.ts`, acceptance                  |
+| R-03        | acceptance                                                                                                                                            |
+| R-04        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                         |
+| R-05        | `tests/app.test.ts`, `tests/markmap-view.test.ts`                                                                                                     |
+| R-06        | `tests/app.test.ts`, `tests/markmap-view.test.ts`                                                                                                     |
+| R-07        | `tests/main.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`                                                                               |
+| R-08        | `tests/bundle.test.ts`                                                                                                                                |
+| R-09        | `tests/app.test.ts`, `scripts/check-reproducible.ts`                                                                                                  |
+| R-10        | acceptance                                                                                                                                            |
+| R-11        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                         |
+| R-12        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                         |
+| R-13        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                         |
+| R-14        | `tests/gestures.test.ts`, acceptance                                                                                                                  |
+| R-15        | acceptance                                                                                                                                            |
+| R-16        | `tests/app.test.ts`, acceptance                                                                                                                       |
+| R-17        | `tests/markmap-view.test.ts`, `tests/app.test.ts`                                                                                                     |
+| R-18        | `tests/markers.test.ts`, `tests/marker-menu.test.ts`, `tests/marker-picker.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance    |
+| R-19        | acceptance                                                                                                                                            |
+| R-20        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                         |
+| R-21        | `tests/clipboard.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                   |
+| R-22        | `tests/layout-menu.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                            |
+| R-23        | `tests/manifest.test.ts`                                                                                                                              |
+| R-24        | `tests/chat.test.ts`, `tests/chat-main.test.ts`, `tests/preview.test.ts`, acceptance                                                                  |
+| R-25        | `tests/bundle.test.ts`                                                                                                                                |
+| R-26        | `tests/notes-menu.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`, `tests/clipboard.test.ts`, acceptance                                  |
+| R-27        | `tests/toolbar.test.ts`, `tests/layout-menu.test.ts`, `tests/marker-menu.test.ts`, `tests/group-menu.test.ts`, `tests/notes-menu.test.ts`, acceptance |
+| R-28        | `tests/acceptance/markmap.spec.ts`                                                                                                                    |
+| R-29        | `tests/acceptance/markmap.spec.ts`                                                                                                                    |
+| R-30        | `tests/acceptance/markmap.spec.ts`                                                                                                                    |
+| R-31        | `tests/acceptance/markmap.spec.ts`                                                                                                                    |
+| R-32        | `tests/options.test.ts`, `tests/acceptance/markmap.spec.ts`, `tests/acceptance/theme.spec.ts`                                                         |
+| R-33        | `tests/zoom.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                        |
+| R-34        | `tests/graph.test.ts`, acceptance                                                                                                                     |
+| R-35        | `tests/acceptance/markmap.spec.ts`                                                                                                                    |
+| R-36        | `tests/group-menu.test.ts`, `tests/graph.test.ts`, `tests/markmap-view.test.ts`, `tests/app.test.ts`, acceptance                                      |
+| R-37        | `tests/relationship-arrows.test.ts`, `tests/preview.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                |
+| R-38        | `tests/conventions.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`                                                                        |
