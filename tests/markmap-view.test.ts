@@ -72,6 +72,7 @@ const mocks = vi.hoisted(() => {
     ]),
     editorDestroy: vi.fn(),
     editorFocus: vi.fn(),
+    editorStartEditing: vi.fn(),
     editorCommit: vi.fn(),
     editorSetLayout: vi.fn<(layout: string) => void>(),
     editorSnapshotForSave: vi.fn<() => string>(),
@@ -160,6 +161,10 @@ vi.mock('@markmap/edit-dom', () => ({
 
     focus(): void {
       mocks.editorFocus();
+    }
+
+    startEditing(nodeId?: string | null): void {
+      mocks.editorStartEditing(nodeId);
     }
 
     commit(): void {
@@ -271,7 +276,7 @@ const fakeMarkmap = (svg: SVGSVGElement): FakeMarkmap => {
     fit: vi.fn(),
     focusNode: vi.fn(() => true),
     destroy: vi.fn(),
-    on: vi.fn(),
+    on: vi.fn(() => vi.fn()),
     hitAt: vi.fn(() => undefined),
   };
   return markmap;
@@ -318,7 +323,11 @@ const setup = (): Setup => {
     tree:
       source.trim() === ''
         ? root
-        : { ...root, source: { block: { start: 0, end: source.length } } },
+        : {
+            ...root,
+            content: [{ type: 'text', value: source.trim() }],
+            source: { block: { start: 0, end: source.length } },
+          },
     frontmatter: {},
     document: { conventionIssues: [] },
   }));
@@ -435,6 +444,71 @@ describe('Markmap adapter', () => {
     expect(toolbar.destroy).not.toHaveBeenCalled();
     expect(onSource).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  test('[R-16] opens the empty root from the topic placeholder and follows the view', () => {
+    mocks.editorSource.value = '';
+    let zoomCallback: (() => void) | undefined;
+    const { surface, result, markmap } = mount({ markdown: '' }, (base) => {
+      base.markmap.on = vi.fn((event: string, callback: () => void) => {
+        if (event === 'zoom') zoomCallback = callback;
+        return vi.fn();
+      });
+    });
+    if (!result.ok) throw new Error(result.message);
+    const placeholder = surface.querySelector('.mm-editor-empty-topic');
+    if (!(placeholder instanceof HTMLButtonElement)) throw new Error('No topic placeholder');
+
+    expect(placeholder.hidden).toBe(false);
+    expect(placeholder.textContent).toBe('Topic');
+
+    placeholder.click();
+
+    expect(mocks.editorStartEditing).toHaveBeenCalledWith('root');
+
+    markmap.screenRect.mockReturnValue({ x: 100, y: 50, width: 20, height: 20 });
+    if (zoomCallback === undefined) throw new Error('No zoom listener');
+    zoomCallback();
+    const box = surface.getBoundingClientRect();
+    expect(placeholder.style.left).toBe(`${100 - box.x + 10}px`);
+    expect(placeholder.style.top).toBe(`${50 - box.y + 10}px`);
+
+    result.view.destroy();
+    expect(surface.querySelector('.mm-editor-empty-topic')).toBeNull();
+  });
+
+  test('[R-16] hides the topic placeholder while the label field is open', () => {
+    mocks.editorSource.value = '';
+    const { surface, result } = mount({ markdown: '' }, (base) => {
+      const field = document.createElement('textarea');
+      field.className = 'mm-editor-field';
+      field.style.display = 'block';
+      base.surface.append(field);
+    });
+    if (!result.ok) throw new Error(result.message);
+    const placeholder = surface.querySelector('.mm-editor-empty-topic');
+    if (!(placeholder instanceof HTMLButtonElement)) throw new Error('No topic placeholder');
+    const field = surface.querySelector('textarea.mm-editor-field');
+    if (!(field instanceof HTMLTextAreaElement)) throw new Error('No label field');
+
+    expect(placeholder.hidden).toBe(true);
+
+    field.style.display = 'none';
+    placeholder.click();
+
+    expect(placeholder.hidden).toBe(false);
+  });
+
+  test('[R-16] keeps the topic placeholder visible without a node rect', () => {
+    mocks.editorSource.value = '';
+    const { surface, result } = mount({ markdown: '' }, (base) => {
+      base.markmap.screenRect.mockReturnValue(undefined);
+    });
+    if (!result.ok) throw new Error(result.message);
+    const placeholder = surface.querySelector('.mm-editor-empty-topic');
+
+    expect(placeholder).not.toBeNull();
+    expect(placeholder instanceof HTMLButtonElement && placeholder.hidden).toBe(false);
   });
 
   test('[R-33] resets the view to 100% on the selected node', () => {

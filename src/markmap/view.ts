@@ -19,6 +19,7 @@ import { layoutFor, type MarkmapLayout } from './layouts';
 import { optionsFor, type MarkmapColorScheme } from './options';
 import { createToolbarItems } from './toolbar-items';
 import { placeAtFullScale } from './zoom';
+import { createEmptyTopic, type EmptyTopicInstance } from '../ui/empty-topic';
 import { createMarkerPicker, type MarkerPickerInstance } from '../ui/marker-picker';
 
 export type { MarkmapColorScheme } from './options';
@@ -82,7 +83,16 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
   let editor: MarkmapEditor | null = null;
   let toolbar: ReturnType<typeof createToolbar> | null = null;
   let clipboard: { destroy: () => void } | null = null;
+  let emptyTopic: EmptyTopicInstance | null = null;
+  const emptyTopicDisposers: (() => void)[] = [];
   let placement: (() => void) | null = null;
+
+  const destroyEmptyTopic = (): void => {
+    for (const dispose of emptyTopicDisposers) dispose();
+    emptyTopicDisposers.length = 0;
+    emptyTopic?.destroy();
+    emptyTopic = null;
+  };
 
   try {
     const source = mount.markdown;
@@ -232,6 +242,38 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
       });
       editor = created;
       created.focus();
+      const initialEmpty = parsed.tree.content.length === 0 && parsed.tree.children.length === 0;
+      if (initialEmpty) {
+        const topic = createEmptyTopic(() => {
+          created.startEditing(parsed.tree.id);
+          updateTopic();
+        });
+        function updateTopic(): void {
+          const field = mount.surface.querySelector('textarea.mm-editor-field');
+          const editing = field instanceof HTMLTextAreaElement && field.style.display === 'block';
+          const visible = !editing && created.source === mount.markdown;
+          const rect = instance.screenRect(parsed.tree.id);
+          const surface = mount.surface.getBoundingClientRect();
+          topic.update(
+            visible,
+            rect === undefined
+              ? undefined
+              : {
+                  x: rect.x - surface.x,
+                  y: rect.y - surface.y,
+                  width: rect.width,
+                  height: rect.height,
+                },
+          );
+        }
+        emptyTopic = topic;
+        mount.surface.append(topic.element);
+        emptyTopicDisposers.push(
+          instance.on('render', updateTopic),
+          instance.on('zoom', updateTopic),
+        );
+        updateTopic();
+      }
       clipboard = createClipboard({
         container: mount.surface,
         editor: created,
@@ -377,6 +419,7 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
         mount.svg.removeEventListener('click', handleLink, true);
         mount.svg.removeEventListener('click', handleActionClick, true);
         closePicker();
+        destroyEmptyTopic();
         clipboard?.destroy();
         clipboard = null;
         editor?.destroy();
@@ -392,6 +435,7 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
   } catch (error) {
     placement?.();
     placement = null;
+    destroyEmptyTopic();
     clipboard?.destroy();
     editor?.destroy();
     toolbar?.destroy();

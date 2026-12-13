@@ -33,6 +33,29 @@ const MARKMAP_CSS = `
     --mm-edge-relation: var(--oc-muted, #8b949e);
     --mm-edge-relation-label: var(--oc-fg, #ececf1);
   }
+  .mm-editor-empty-topic {
+    position: absolute;
+    z-index: 1;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    padding: 12px 20px;
+    border: 1px dashed var(--oc-muted, #8b949e);
+    border-radius: 10px;
+    background: var(--mm-soft-root-bg, #344456);
+    color: var(--mm-soft-root-text, #ffffff);
+    font: 600 16px/1.25 var(--oc-font, system-ui, -apple-system, "Segoe UI", sans-serif);
+    opacity: 0.7;
+    cursor: text;
+  }
+  .mm-editor-empty-topic:hover,
+  .mm-editor-empty-topic:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--oc-focus, #0097e6);
+    outline-offset: 2px;
+  }
+  .mm-editor-empty-topic[hidden] {
+    display: none;
+  }
   .mm-markmap-toolbar {
     position: absolute;
     top: 6px;

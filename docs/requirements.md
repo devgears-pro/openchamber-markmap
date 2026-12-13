@@ -90,7 +90,7 @@ Arrow keys move the selection between related nodes without folding. Cmd/Ctrl+Z 
 
 ### R-16 New files
 
-An empty text file that matches a Markmap suffix opens with an editable first node. Typing a label creates a heading, so the first save produces valid Markmap Markdown without losing frontmatter. A read-only empty file stays blank and exposes no editor field.
+An empty text file that matches a Markmap suffix opens with a visible root topic placeholder `Topic` at the root position. The placeholder is not written to the file, is not part of the snapshot, and disappears while the label field is open or the document has text. Clicking the placeholder, or typing on the selected empty root, opens the empty label field; typing a label creates a heading, so the first save produces valid Markmap Markdown without losing frontmatter. The placeholder follows the root through pan and zoom and returns when an empty session is cancelled. A read-only empty file stays blank and exposes neither the placeholder nor the editor field.
 
 ### R-17 External links
 
@@ -193,7 +193,7 @@ A standalone CLI script validates Markmap files for convention issues defined by
 | R-13        | `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                                                         |
 | R-14        | `tests/gestures.test.ts`, acceptance                                                                                                                  |
 | R-15        | acceptance                                                                                                                                            |
-| R-16        | `tests/app.test.ts`, acceptance                                                                                                                       |
+| R-16        | `tests/app.test.ts`, `tests/empty-topic.test.ts`, `tests/markmap-view.test.ts`, acceptance                                                            |
 | R-17        | `tests/markmap-view.test.ts`, `tests/app.test.ts`                                                                                                     |
 | R-18        | `tests/markers.test.ts`, `tests/marker-menu.test.ts`, `tests/marker-picker.test.ts`, `tests/app.test.ts`, `tests/markmap-view.test.ts`, acceptance    |
 | R-19        | acceptance                                                                                                                                            |
