@@ -136,6 +136,7 @@ describe('Orca plugin manifest', () => {
     expect(manifest['id']).toBe('openchamber-markmap');
     expect(manifest['name']).toBe('Markmap');
     expect(manifest['version']).toBe(packageJson['version']);
+    expect(manifest['icon']).toBe('assets/orca-icon.png');
     expect(manifest['license']).toBe('MIT');
     expect(manifest['execution']).toBe('sandboxed-ui');
     expect(manifest['pluginApi']).toBe(1);
@@ -157,7 +158,13 @@ describe('Orca plugin manifest', () => {
     expect(newFile['id']).toBe('markmap');
     expect(newFile['title']).toBe('New Markmap drawing');
     expect(newFile['extension']).toBe('.markmap.md');
+    expect(newFile['icon']).toBe('assets/orca-icon.png');
     expect(newFile['template']).toBeUndefined();
+  });
+
+  test('[R-39] ships the Orca icon', () => {
+    const icon = textOf(manifest['icon'], 'plugin icon');
+    expect(() => readFileSync(resolve(root, icon))).not.toThrow();
   });
 
   test('[R-39] ships the Orca editor entry', () => {

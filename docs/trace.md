@@ -748,6 +748,7 @@ Requirements: 41/41 R covered, 10/10 UR covered, 31 proof test files.
 - `[R-39] declares the Markmap new file` (tests/manifest.test.ts)
 - `[R-39] declares the Orca manifest fields` (tests/manifest.test.ts)
 - `[R-39] ships the Orca editor entry` (tests/manifest.test.ts)
+- `[R-39] ships the Orca icon` (tests/manifest.test.ts)
 
 ### R-40 Orca editor sync
 

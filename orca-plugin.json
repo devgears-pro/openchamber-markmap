@@ -5,6 +5,7 @@
   "name": "Markmap",
   "version": "0.6.0-dev.220",
   "description": "Markmap mind map editor for Markmap Markdown files.",
+  "icon": "assets/orca-icon.png",
   "license": "MIT",
   "repository": "https://github.com/devgears-pro/openchamber-markmap",
   "homepage": "https://github.com/devgears-pro/openchamber-markmap",
@@ -28,7 +29,8 @@
       {
         "id": "markmap",
         "title": "New Markmap drawing",
-        "extension": ".markmap.md"
+        "extension": ".markmap.md",
+        "icon": "assets/orca-icon.png"
       }
     ]
   }
