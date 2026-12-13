@@ -31,14 +31,15 @@ Coverage is not a substitute for assertions. A test that calls code without chec
 
 ## Requirement traceability
 
-Proof tests are `tests/**/*.test.ts` and `tests/acceptance/*.spec.ts`; screenshot specs are evidence tooling, not proof. Every requirement ID from `docs/requirements.md` appears in at least one proof test name as `[R-xx]`, every proof test file has at least one ID, and the traceability table row matches the files that carry the ID. `bun run check:requirements` enforces both directions plus the table, and fails on an unknown, missing, stale, or unlisted entry.
+The tree is `UR -> R -> TC`. A behavior requirement is a `### R-xx` section under its `## UR-x` section. Add `[UR-x]` to the heading only for an additional parent. Proof tests are `tests/**/*.test.ts` and `tests/acceptance/*.spec.ts`; screenshot specs are evidence tooling, not proof. Every `R-xx` appears in at least one proof test name as `[R-xx]`, and every proof test file has at least one tagged test name. `bun run check:requirements` validates the graph and writes the deterministic map to `docs/trace.md`; `bun run check:trace-fresh` fails when the committed map is stale. Do not edit `docs/trace.md`.
 
 When a requirement changes:
 
-1. Update the requirement text.
-2. Update or add a failing test with the ID.
-3. Implement the change.
-4. Update the traceability table.
+1. Update the user requirement, or add a new one.
+2. Nest or update the behavior requirement; add `[UR-x]` only for an extra parent.
+3. Update or add a failing test with the ID.
+4. Implement the change.
+5. Run `bun run check:requirements` and commit `docs/trace.md` if it changed.
 
 ## Test design
 

@@ -24,6 +24,7 @@ jobs:
           node-version: '24'
       - run: bun install --frozen-lockfile
       - run: bun run verify
+      - run: bun run check:requirements --check
       - run: bunx openchamber-guest-check
 
   acceptance:
