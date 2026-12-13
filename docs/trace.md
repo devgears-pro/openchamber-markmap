@@ -1,6 +1,6 @@
 # Traceability Map
 
-Requirements: 38/38 R covered, 9/9 UR covered, 27 proof test files.
+Requirements: 38/38 R covered, 9/9 UR covered, 28 proof test files.
 
 ## UR-1 Edit the plan in place
 
@@ -541,8 +541,17 @@ Requirements: 38/38 R covered, 9/9 UR covered, 27 proof test files.
 
 ### R-16 New files
 
+- `[R-16] keeps a read-only empty file blank` (tests/acceptance/markmap.spec.ts)
 - `[R-16] opens a new empty file with an editable first node` (tests/acceptance/markmap.spec.ts)
+- `[R-16] shows a topic placeholder in a new empty file` (tests/acceptance/markmap.spec.ts)
 - `[R-16] passes an empty file through without changing it` (tests/app.test.ts)
+- `[R-16] creates a hidden Topic button with an accessible name` (tests/empty-topic.test.ts)
+- `[R-16] positions the placeholder at the root center and hides it again` (tests/empty-topic.test.ts)
+- `[R-16] removes the placeholder on destroy` (tests/empty-topic.test.ts)
+- `[R-16] stays visible without a rect and activates without bubbling` (tests/empty-topic.test.ts)
+- `[R-16] hides the topic placeholder while the label field is open` (tests/markmap-view.test.ts)
+- `[R-16] keeps the topic placeholder visible without a node rect` (tests/markmap-view.test.ts)
+- `[R-16] opens the empty root from the topic placeholder and follows the view` (tests/markmap-view.test.ts)
 
 ### R-29 Root creation
 
