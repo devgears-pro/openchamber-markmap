@@ -2085,6 +2085,29 @@ test('[R-16] opens a new empty file with an editable first node', async ({ page 
   await expect(page.locator('.mm-markmap-svg')).toContainText('First note');
 });
 
+test('[R-16] shows a topic placeholder in a new empty file', async ({ page }) => {
+  await page.goto('/dev/?map=empty');
+  const placeholder = page.locator('.mm-editor-empty-topic');
+  await expect(placeholder).toBeVisible();
+  await expect(placeholder).toHaveText('Topic');
+
+  await placeholder.click();
+  const field = page.locator('textarea.mm-editor-field');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue('');
+
+  await page.keyboard.type('First note');
+  await expect(placeholder).toBeHidden();
+  await expect(field).toHaveValue('First note');
+});
+
+test('[R-16] keeps a read-only empty file blank', async ({ page }) => {
+  await page.goto('/dev/?map=empty&readonly=1');
+  await expect(page.locator('.mm-markmap-svg')).toBeVisible();
+  await expect(page.locator('.mm-editor-empty-topic')).toHaveCount(0);
+  await expect(page.locator('textarea.mm-editor-field')).toHaveCount(0);
+});
+
 test('[R-28] edits a single H2 root in place and adds a list child', async ({ page }) => {
   await page.goto('/dev/?map=single-h2');
   await expect(page.locator('.mm-editor-selected')).toContainText('Plan');
