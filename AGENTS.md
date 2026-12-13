@@ -63,7 +63,7 @@ bunx openchamber-guest-check
 - `benchmarks/`: the standalone Playwright performance benchmark; it reports p50 and p95 and is not a CI gate.
 - `scripts/`: requirement traceability and reproducible-build checks.
 
-The host owns the file. The editor receives text through `onFileOpen`, returns the current Markdown through `onFileSnapshot`, and reports dirty state through `reportFileChange`. Nodes are edited directly on the map; there is no Markdown sidebar, custom parser, layout engine, serializer, or palette in `src/`.
+The host owns the file. The neutral core only renders text and reports changes through `EditorHost`. The OpenChamber adapter receives text through `onFileOpen`, returns the current Markdown through `onFileSnapshot`, and reports dirty state through `reportFileChange`. The Orca adapter receives the document through `document.session()`, sends changes with `change`, and leaves dirty state and saving to Orca. Nodes are edited directly on the map; there is no Markdown sidebar, custom parser, layout engine, serializer, or palette in `src/`.
 
 ## Non-negotiables
 
