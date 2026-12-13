@@ -25,7 +25,7 @@ bun run verify           # all merge-blocking checks
 
 ## Coverage
 
-`vitest.config.ts` requires 100% statements, branches, functions, and lines for every file in `src/`, including `src/main.ts`, and checks the thresholds per file. The bootstrap is covered by a unit test that mocks `connectHost`, `mountApp`, and the Markmap factory, so the root lookup and the mount wiring are exercised without the OpenChamber frame.
+`vitest.config.ts` requires 100% statements, branches, functions, and lines for every file in `src/`, including `src/main.ts`, and checks the thresholds per file. The bootstrap is covered by a unit test that mocks `connectHost`, `mountOpenChamberEditor`, and the Markmap factory, so the root lookup and the mount wiring are exercised without the OpenChamber frame.
 
 Coverage is not a substitute for assertions. A test that calls code without checking observable behavior does not count as proof.
 

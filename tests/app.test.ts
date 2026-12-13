@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { devContext } from '../dev/theme';
 
-import { mountApp, type MarkmapHost, type MountOptions } from '../src/app';
+import {
+  mountOpenChamberEditor as mountApp,
+  type MarkmapHost,
+  type MountOptions,
+} from '../src/hosts/openchamber/editor';
 import type { MarkmapLayout } from '../src/markmap/layouts';
 import type {
   MarkmapColorScheme,

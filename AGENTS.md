@@ -46,7 +46,6 @@ bunx openchamber-guest-check
 - `src/core/mount.ts`: neutral mount that owns the DOM, map, menus, snapshot, and lifecycle with no host SDK import.
 - `src/hosts/openchamber/editor.ts`: adapter over `HostClient`: ready, file open, snapshot, save tracking, toasts, links, and unsupported fallback.
 - `src/hosts/orca/editor.ts`: adapter over the Orca frame document session and theme; `src/hosts/orca/api.ts` holds the local frame types.
-- `src/app.ts`: compatibility re-export of `mountApp`, `MarkmapHost`, and `MountOptions`.
 - `src/chat/block.ts`: host wiring for the read-only chat block: the `onBlock` call, theme updates, notice, and teardown.
 - `src/markmap/view.ts`: the only editor module that creates the editable Markmap instance, toolbar, and editor. It parses Markdown with `parseDocument` and destroys them on file change and dispose.
 - `src/markmap/preview.ts`: the read-only Markmap for the chat block; shares the view options with the editor.

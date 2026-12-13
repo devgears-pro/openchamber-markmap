@@ -24,6 +24,8 @@ Orca opens `.markmap.md`, `.mm.md`, and `.mindmap.md` files in the Markmap edito
 
 If another tool writes the file while the map has unsaved edits, Orca reloads the outside version and discards the unsaved map edit. Save before handing the file to an agent.
 
+The Orca editor runs in Orca's isolated desktop frame. Browser clients, and the desktop app with isolated frames disabled, open the file in Source.
+
 ## Supported files
 
 OpenChamber opens these file-name patterns with Markmap:
