@@ -752,7 +752,9 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 
 ### R-40 Orca editor sync
 
+- `[R-40] disposes the editor once` (tests/orca-editor.test.ts)
 - `[R-40] disposes the Orca session, theme listener, and map` (tests/orca-editor.test.ts)
+- `[R-40] disposes the session when the final flush fails` (tests/orca-editor.test.ts)
 - `[R-40] disposes the session when the mount fails` (tests/orca-editor.test.ts)
 - `[R-40] emits a replacement document` (tests/orca-editor.test.ts)
 - `[R-40] emits the current document and read-only state to a subscriber` (tests/orca-editor.test.ts)
@@ -760,6 +762,7 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-40] flushes an open note on save` (tests/orca-editor.test.ts)
 - `[R-40] flushes pending text on dispose` (tests/orca-editor.test.ts)
 - `[R-40] ignores a rejected Orca link` (tests/orca-editor.test.ts)
+- `[R-40] ignores an empty theme payload` (tests/orca-editor.test.ts)
 - `[R-40] opens an external link through the Orca shell` (tests/orca-editor.test.ts)
 - `[R-40] passes an empty Orca document to the core` (tests/orca-editor.test.ts)
 - `[R-40] remounts the map on an outside replacement` (tests/orca-editor.test.ts)

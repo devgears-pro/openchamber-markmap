@@ -19,7 +19,7 @@ type SessionHarness = {
   replaceDisposed: () => number;
 };
 
-const createSession = (value: string, readOnly = false): SessionHarness => {
+const createSession = (value: string, readOnly = false, flushError?: string): SessionHarness => {
   let current = value;
   let replaceHandler: ((next: string) => void) | null = null;
   let disposeCount = 0;
@@ -37,7 +37,7 @@ const createSession = (value: string, readOnly = false): SessionHarness => {
     },
     flush: () => {
       flushes += 1;
-      return Promise.resolve();
+      return flushError === undefined ? Promise.resolve() : Promise.reject(new Error(flushError));
     },
     onReplace: (handler) => {
       replaceHandler = handler;
@@ -74,6 +74,7 @@ type OrcaHarness = {
   api: OrcaFrameApi;
   urls: string[];
   emitTheme: (mode: 'light' | 'dark') => void;
+  emitEmptyTheme: () => void;
   emitFlush: () => unknown;
   themeDisposed: () => number;
   flushDisposed: () => number;
@@ -131,6 +132,7 @@ const createOrca = (
     api,
     urls,
     emitTheme: (mode) => themeHandler?.({ colorScheme: mode }),
+    emitEmptyTheme: () => themeHandler?.(undefined),
     emitFlush: () => flushHandler?.(undefined),
     themeDisposed: () => themeDisposeCount,
     flushDisposed: () => flushDisposeCount,
@@ -361,6 +363,21 @@ describe('Orca editor host', () => {
     );
   });
 
+  test('[R-40] ignores an empty theme payload', () => {
+    const orca = createOrca();
+    const adapter = createOrcaHost(orca.api, createSession('').session);
+    disposers.push(adapter.dispose);
+    const modes: ThemeMode[] = [];
+
+    adapter.host.onReady((mode) => {
+      modes.push(mode);
+    });
+    orca.emitEmptyTheme();
+
+    expect(modes).toEqual(['light']);
+    expect(document.documentElement.style.colorScheme).toBe('light');
+  });
+
   test('[R-40] updates the mounted map on a theme change', async () => {
     document.documentElement.className = 'dark';
     const session = createSession('# Root\n');
@@ -448,6 +465,37 @@ describe('Orca editor host', () => {
     if (lastMount === undefined) throw new Error('No mount');
 
     lastMount.onDraft({ source: '# Draft\n', selection: 0 });
+    mount.dispose();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(session.flushCount()).toBe(1);
+    expect(session.disposed()).toBe(1);
+  });
+
+  test('[R-40] disposes the session when the final flush fails', async () => {
+    const session = createSession('# Root\n', false, 'flush failed');
+    const factory = createFactory();
+    const mount = await mountOrcaEditor(createOrca(session.session).api, root, {
+      createMarkmap: factory.factory,
+    });
+
+    mount.dispose();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(session.flushCount()).toBe(1);
+    expect(session.disposed()).toBe(1);
+  });
+
+  test('[R-40] disposes the editor once', async () => {
+    const session = createSession('# Root\n');
+    const factory = createFactory();
+    const mount = await mountOrcaEditor(createOrca(session.session).api, root, {
+      createMarkmap: factory.factory,
+    });
+
+    mount.dispose();
     mount.dispose();
     await Promise.resolve();
     await Promise.resolve();
