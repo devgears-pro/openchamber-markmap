@@ -1,4 +1,4 @@
-# Use Markmap for OpenChamber
+# Use Markmap in OpenChamber and Orca
 
 For a first map, see the [README quick start](../README.md#quick-start).
 
@@ -12,6 +12,18 @@ In OpenChamber 2.7.1 or newer, open **Settings → Extensions** and add a Git UR
 
 The installs share an extension ID. Remove the current install before switching. Use **Check for updates** to find a new version for a Git install. Local folder installs do not update automatically. Remove any other Markmap editor that claims the same file names.
 
+### Orca
+
+In Orca 1.4.248 or newer, install the plugin from Git:
+
+```bash
+orca plugin install devgears-pro/openchamber-markmap
+```
+
+Orca opens `.markmap.md`, `.mm.md`, and `.mindmap.md` files in the Markmap editor. Use **New Markmap drawing** in the command palette or the `+` menu to create an untitled map. The `*-markmap.md` patterns and the chat block are OpenChamber-only.
+
+If another tool writes the file while the map has unsaved edits, Orca reloads the outside version and discards the unsaved map edit. Save before handing the file to an agent.
+
 ## Supported files
 
 OpenChamber opens these file-name patterns with Markmap:
@@ -24,6 +36,8 @@ OpenChamber opens these file-name patterns with Markmap:
 - `*-mindmap.md`
 
 Other Markdown files, including a plain `*.md`, stay in OpenChamber's source editor.
+
+Orca matches only the `.markmap.md`, `.mm.md`, and `.mindmap.md` suffixes. The `*-markmap.md` patterns are OpenChamber-only because Orca custom editor extensions must start with a dot.
 
 ## Markdown map and graph data
 

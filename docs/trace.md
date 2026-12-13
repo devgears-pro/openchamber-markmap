@@ -1,6 +1,6 @@
 # Traceability Map
 
-Requirements: 41/41 R covered, 10/10 UR covered, 31 proof test files.
+Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 
 ## UR-1 Edit the plan in place
 
@@ -747,17 +747,21 @@ Requirements: 41/41 R covered, 10/10 UR covered, 31 proof test files.
 - `[R-39] declares the Markmap custom editor` (tests/manifest.test.ts)
 - `[R-39] declares the Markmap new file` (tests/manifest.test.ts)
 - `[R-39] declares the Orca manifest fields` (tests/manifest.test.ts)
+- `[R-39] ships a square Orca icon` (tests/manifest.test.ts)
 - `[R-39] ships the Orca editor entry` (tests/manifest.test.ts)
-- `[R-39] ships the Orca icon` (tests/manifest.test.ts)
 
 ### R-40 Orca editor sync
 
 - `[R-40] disposes the Orca session, theme listener, and map` (tests/orca-editor.test.ts)
+- `[R-40] disposes the session when the mount fails` (tests/orca-editor.test.ts)
 - `[R-40] emits a replacement document` (tests/orca-editor.test.ts)
 - `[R-40] emits the current document and read-only state to a subscriber` (tests/orca-editor.test.ts)
 - `[R-40] fails without the Orca document API` (tests/orca-editor.test.ts)
+- `[R-40] flushes an open note on save` (tests/orca-editor.test.ts)
+- `[R-40] flushes pending text on dispose` (tests/orca-editor.test.ts)
 - `[R-40] ignores a rejected Orca link` (tests/orca-editor.test.ts)
 - `[R-40] opens an external link through the Orca shell` (tests/orca-editor.test.ts)
+- `[R-40] passes an empty Orca document to the core` (tests/orca-editor.test.ts)
 - `[R-40] remounts the map on an outside replacement` (tests/orca-editor.test.ts)
 - `[R-40] renders a read-only Orca document without editing` (tests/orca-editor.test.ts)
 - `[R-40] renders the Orca document as an editable Markmap` (tests/orca-editor.test.ts)
@@ -767,6 +771,7 @@ Requirements: 41/41 R covered, 10/10 UR covered, 31 proof test files.
 - `[R-40] tolerates an Orca frame without a shell` (tests/orca-editor.test.ts)
 - `[R-40] updates the mounted map on a theme change` (tests/orca-editor.test.ts)
 - `[R-40] warns on a notice and an unsupported file` (tests/orca-editor.test.ts)
+- `[R-40] disposes the Orca editor on pagehide` (tests/orca-main.test.ts)
 - `[R-40] fails when the frame renders no root` (tests/orca-main.test.ts)
 - `[R-40] mounts the Orca editor on the frame root` (tests/orca-main.test.ts)
 - `[R-40] reports a failed Orca mount` (tests/orca-main.test.ts)
@@ -779,3 +784,9 @@ Requirements: 41/41 R covered, 10/10 UR covered, 31 proof test files.
 - `[R-41] keeps the OpenChamber host free of the Orca frame` (tests/boundaries.test.ts)
 - `[R-41] ships an Orca bundle without the OpenChamber host` (tests/boundaries.test.ts)
 - `[R-41] ships the OpenChamber editor bundle without the Orca frame` (tests/boundaries.test.ts)
+
+### R-42 Orca version sync
+
+- `[R-42] keeps the Orca manifest on the package version` (tests/version-sync.test.ts)
+- `[R-42] lets Release Please update the Orca manifest version` (tests/version-sync.test.ts)
+- `[R-42] teaches the dev preview which files to update` (tests/version-sync.test.ts)

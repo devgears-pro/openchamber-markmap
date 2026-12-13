@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { EditorDocument, ThemeMode } from '../src/core/contract';
-import type { OrcaEditorSession, OrcaFrameApi, OrcaTheme } from '../src/hosts/orca/api';
+import type { OrcaEditorSession, OrcaFrameApi, OrcaFrameEventPayload } from '../src/hosts/orca/api';
 import { createOrcaHost, mountOrcaEditor } from '../src/hosts/orca/editor';
 import type {
   MarkmapColorScheme,
@@ -13,6 +13,7 @@ import type {
 type SessionHarness = {
   session: OrcaEditorSession;
   changes: string[];
+  flushCount: () => number;
   replace: (value: string) => void;
   disposed: () => number;
   replaceDisposed: () => number;
@@ -23,6 +24,7 @@ const createSession = (value: string, readOnly = false): SessionHarness => {
   let replaceHandler: ((next: string) => void) | null = null;
   let disposeCount = 0;
   let replaceDisposeCount = 0;
+  let flushes = 0;
   const changes: string[] = [];
   const session: OrcaEditorSession = {
     get value() {
@@ -32,6 +34,10 @@ const createSession = (value: string, readOnly = false): SessionHarness => {
     change: (next) => {
       changes.push(next);
       current = next;
+    },
+    flush: () => {
+      flushes += 1;
+      return Promise.resolve();
     },
     onReplace: (handler) => {
       replaceHandler = handler;
@@ -49,6 +55,7 @@ const createSession = (value: string, readOnly = false): SessionHarness => {
   return {
     session,
     changes,
+    flushCount: () => flushes,
     replace: (next) => {
       current = next;
       replaceHandler?.(next);
@@ -67,15 +74,19 @@ type OrcaHarness = {
   api: OrcaFrameApi;
   urls: string[];
   emitTheme: (mode: 'light' | 'dark') => void;
+  emitFlush: () => unknown;
   themeDisposed: () => number;
+  flushDisposed: () => number;
 };
 
 const createOrca = (
   session?: OrcaEditorSession,
   options: Partial<OrcaOptions> = {},
 ): OrcaHarness => {
-  let themeHandler: ((theme: OrcaTheme) => unknown) | null = null;
+  let themeHandler: ((payload: OrcaFrameEventPayload) => unknown) | null = null;
+  let flushHandler: ((payload: OrcaFrameEventPayload) => unknown) | null = null;
   let themeDisposeCount = 0;
+  let flushDisposeCount = 0;
   const urls: string[] = [];
   const shell =
     options.shell === false
@@ -97,12 +108,21 @@ const createOrca = (
   const api: OrcaFrameApi = {
     ...(documentApi === undefined ? {} : { document: documentApi }),
     ...(shell === undefined ? {} : { shell }),
-    on: (_event, handler) => {
-      themeHandler = handler;
+    on: (event, handler) => {
+      if (event === 'theme') {
+        themeHandler = handler;
+      } else {
+        flushHandler = handler;
+      }
       return {
         dispose: () => {
-          themeDisposeCount += 1;
-          themeHandler = null;
+          if (event === 'theme') {
+            themeDisposeCount += 1;
+            themeHandler = null;
+          } else {
+            flushDisposeCount += 1;
+            flushHandler = null;
+          }
         },
       };
     },
@@ -111,7 +131,9 @@ const createOrca = (
     api,
     urls,
     emitTheme: (mode) => themeHandler?.({ colorScheme: mode }),
+    emitFlush: () => flushHandler?.(undefined),
     themeDisposed: () => themeDisposeCount,
+    flushDisposed: () => flushDisposeCount,
   };
 };
 
@@ -119,13 +141,15 @@ type FactoryHarness = {
   factory: MarkmapFactory;
   mounts: MarkmapMount[];
   colorSchemes: MarkmapColorScheme[];
+  snapshots: () => number;
   destroyed: () => number;
 };
 
-const createFactory = (): FactoryHarness => {
+const createFactory = (snapshot: string | null = null): FactoryHarness => {
   const mounts: MarkmapMount[] = [];
   const colorSchemes: MarkmapColorScheme[] = [];
   let destroyCount = 0;
+  let snapshotCount = 0;
   const toolbar = document.createElement('div');
   const view: MarkmapView = {
     layout: 'two-sided',
@@ -139,7 +163,10 @@ const createFactory = (): FactoryHarness => {
     createGroup: () => undefined,
     resetView: () => undefined,
     commit: () => undefined,
-    snapshotForSave: () => null,
+    snapshotForSave: () => {
+      snapshotCount += 1;
+      return snapshot;
+    },
     destroy: () => {
       destroyCount += 1;
     },
@@ -151,6 +178,7 @@ const createFactory = (): FactoryHarness => {
     },
     mounts,
     colorSchemes,
+    snapshots: () => snapshotCount,
     destroyed: () => destroyCount,
   };
 };
@@ -203,6 +231,18 @@ describe('Orca editor host', () => {
     expect(mount.snapshot()).toEqual({ content: '# Root\n' });
   });
 
+  test('[R-40] passes an empty Orca document to the core', async () => {
+    const session = createSession('');
+    const factory = createFactory();
+    const mount = await mountOrcaEditor(createOrca(session.session).api, root, {
+      createMarkmap: factory.factory,
+    });
+    disposers.push(mount.dispose);
+
+    expect(factory.mounts[0]?.markdown).toBe('');
+    expect(factory.mounts[0]?.editable).toBe(true);
+  });
+
   test('[R-40] sends a changed text to the Orca session', async () => {
     const session = createSession('# Root\n');
     const factory = createFactory();
@@ -216,6 +256,23 @@ describe('Orca editor host', () => {
     lastMount.onDraft({ source: '# Root\n\n## Branch\n', selection: 0 });
 
     expect(session.changes).toEqual(['# Root\n\n## Branch\n']);
+  });
+
+  test('[R-40] flushes an open note on save', async () => {
+    const note = '# Root\n\n```markmap-note\nNote\n```\n';
+    const session = createSession('# Root\n');
+    const factory = createFactory(note);
+    const orca = createOrca(session.session);
+    const mount = await mountOrcaEditor(orca.api, root, {
+      createMarkmap: factory.factory,
+    });
+    disposers.push(mount.dispose);
+
+    await orca.emitFlush();
+
+    expect(factory.snapshots()).toBe(1);
+    expect(session.changes).toEqual([note]);
+    expect(session.flushCount()).toBe(1);
   });
 
   test('[R-40] skips an unchanged text and forwards a change', () => {
@@ -299,6 +356,9 @@ describe('Orca editor host', () => {
     expect(document.documentElement.style.getPropertyValue('--oc-border')).toBe(
       'var(--orca-border, #34343c)',
     );
+    expect(document.documentElement.style.getPropertyValue('--oc-warning-text')).toBe(
+      'var(--orca-destructive, #f0c36a)',
+    );
   });
 
   test('[R-40] updates the mounted map on a theme change', async () => {
@@ -366,12 +426,34 @@ describe('Orca editor host', () => {
     const mount = await mountOrcaEditor(orca.api, root, { createMarkmap: factory.factory });
 
     mount.dispose();
+    await Promise.resolve();
+    await Promise.resolve();
 
+    expect(session.flushCount()).toBe(1);
     expect(session.disposed()).toBe(1);
     expect(session.replaceDisposed()).toBe(1);
     expect(orca.themeDisposed()).toBe(1);
+    expect(orca.flushDisposed()).toBe(1);
     expect(factory.destroyed()).toBe(1);
     expect(root.childElementCount).toBe(0);
+  });
+
+  test('[R-40] flushes pending text on dispose', async () => {
+    const session = createSession('# Root\n');
+    const factory = createFactory();
+    const mount = await mountOrcaEditor(createOrca(session.session).api, root, {
+      createMarkmap: factory.factory,
+    });
+    const lastMount = factory.mounts[0];
+    if (lastMount === undefined) throw new Error('No mount');
+
+    lastMount.onDraft({ source: '# Draft\n', selection: 0 });
+    mount.dispose();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(session.flushCount()).toBe(1);
+    expect(session.disposed()).toBe(1);
   });
 
   test('[R-40] fails without the Orca document API', async () => {
@@ -381,5 +463,17 @@ describe('Orca editor host', () => {
       mountOrcaEditor(createOrca().api, root, { createMarkmap: factory.factory }),
     ).rejects.toThrow('Markmap: missing Orca document API');
     expect(factory.mounts).toHaveLength(0);
+  });
+
+  test('[R-40] disposes the session when the mount fails', async () => {
+    const session = createSession('# Root\n');
+    const factory: MarkmapFactory = () => {
+      throw new Error('mount failed');
+    };
+
+    await expect(
+      mountOrcaEditor(createOrca(session.session).api, root, { createMarkmap: factory }),
+    ).rejects.toThrow('mount failed');
+    expect(session.disposed()).toBe(1);
   });
 });

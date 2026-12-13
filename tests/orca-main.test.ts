@@ -53,6 +53,7 @@ describe('Orca editor bootstrap', () => {
     await Promise.resolve();
 
     expect(error).toHaveBeenCalledWith('Markmap: missing Orca frame');
+    expect(root.textContent).toBe('missing Orca frame');
     expect(mocks.mountOrcaEditor).not.toHaveBeenCalled();
   });
 
@@ -67,5 +68,23 @@ describe('Orca editor bootstrap', () => {
     await Promise.resolve();
 
     expect(error).toHaveBeenCalledWith('Markmap: boom');
+    expect(root.textContent).toBe('boom');
+  });
+
+  test('[R-40] disposes the Orca editor on pagehide', async () => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.append(root);
+    const dispose = vi.fn();
+    mocks.mountOrcaEditor.mockResolvedValue({
+      dispose,
+      snapshot: () => ({ content: '' }),
+    });
+
+    await import('../src/orca/main');
+    await Promise.resolve();
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(dispose).toHaveBeenCalledOnce();
   });
 });

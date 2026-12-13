@@ -1,8 +1,8 @@
-# Markmap for OpenChamber
+# Markmap for OpenChamber and Orca
 
 **Work on the map. Keep the plan in Markdown.**
 
-A mind map editor for OpenChamber. Move branches, group related work, and draw dependencies right on the map. Edits go back to the same Markdown file, so you can review changes in Git or hand the plan to an agent.
+A mind map editor for OpenChamber and Orca. Move branches, group related work, and draw dependencies right on the map. Edits go back to the same Markdown file, so you can review changes in Git or hand the plan to an agent.
 
 [**Get started**](#quick-start) · [See releases](https://github.com/devgears-pro/openchamber-markmap/releases)
 
@@ -30,11 +30,21 @@ Double-click a topic to edit it, or select it and press **Space**. With a topic 
 
 Requires OpenChamber 2.7.1 or newer. For pinned versions and development previews, see the [installation guide](docs/user-guide.md#installation).
 
+### Orca
+
+The same repository is an Orca plugin. In Orca 1.4.248 or newer, install it from Git:
+
+```bash
+orca plugin install devgears-pro/openchamber-markmap
+```
+
+Orca opens `.markmap.md`, `.mm.md`, and `.mindmap.md` files in the Markmap editor. Use **New Markmap drawing** in the command palette or the `+` menu to start a map. The `*-markmap.md` patterns and the chat block are OpenChamber-only.
+
 ## From outline to project map
 
 - **Shape the plan.** Drag a branch, move several siblings together, or switch to a tree, two-sided map, or org chart. Keep details in notes instead of stretching topic labels.
 - **Show what depends on what.** Draw a named frame around related work and connect topics with dashed arrows that find a route around other nodes when there is room.
-- **See the plan in chat.** Ask an assistant to show a `Mindmap` in a reply. Pan and zoom the read-only map there, or open a Markdown file in Files when it is time to edit.
+- **See the plan in chat.** In OpenChamber, ask an assistant to show a `Mindmap` in a reply. Pan and zoom the read-only map there, or open a Markdown file in Files when it is time to edit.
 
 [User guide](docs/user-guide.md) · [Roadmap](https://github.com/devgears-pro/openchamber-markmap/issues/3) · [Contributing](docs/process/sdlc.md) · [MIT license](LICENSE)
 

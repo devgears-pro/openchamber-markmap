@@ -10,12 +10,13 @@ export type OrcaEditorSession = {
   readonly value: string;
   readonly readOnly: boolean;
   change: (next: string) => void;
+  flush: () => Promise<void>;
   onReplace: (handler: (value: string) => void) => OrcaDisposable;
   dispose: () => void;
 };
 
 export type OrcaDocumentApi = {
-  session: () => Promise<OrcaEditorSession>;
+  session?: () => Promise<OrcaEditorSession>;
 };
 
 export type OrcaShellApi = {
@@ -25,10 +26,15 @@ export type OrcaShellApi = {
   }>;
 };
 
+export type OrcaFrameEventPayload = OrcaTheme | undefined;
+
 export type OrcaFrameApi = {
   readonly document?: OrcaDocumentApi;
   readonly shell?: OrcaShellApi;
-  on: (event: 'theme', handler: (theme: OrcaTheme) => unknown) => OrcaDisposable;
+  on: (
+    event: 'theme' | 'editor.flush',
+    handler: (payload: OrcaFrameEventPayload) => unknown,
+  ) => OrcaDisposable;
 };
 
 declare global {

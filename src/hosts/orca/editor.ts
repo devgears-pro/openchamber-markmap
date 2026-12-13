@@ -17,7 +17,7 @@ const TOKENS: readonly (readonly [string, string])[] = [
   ['--oc-font-sans', 'var(--orca-font-sans, system-ui, -apple-system, "Segoe UI", sans-serif)'],
   ['--oc-muted', 'var(--orca-muted-foreground, #8d8d99)'],
   ['--oc-muted-foreground', 'var(--orca-muted-foreground, #8d8d99)'],
-  ['--oc-warning-text', 'var(--orca-warning-text, #f0c36a)'],
+  ['--oc-warning-text', 'var(--orca-destructive, #f0c36a)'],
 ];
 
 const readMode = (): ThemeMode =>
@@ -44,8 +44,9 @@ export const createOrcaHost = (
   let lastSent = session.value;
   applyTheme(mode);
 
-  const themeSubscription = orca.on('theme', (theme) => {
-    mode = theme.colorScheme;
+  const themeSubscription = orca.on('theme', (payload) => {
+    if (payload === undefined) return;
+    mode = payload.colorScheme;
     applyTheme(mode);
     for (const listener of readyListeners) listener(mode);
   });
@@ -103,20 +104,44 @@ export const mountOrcaEditor = async (
   root: HTMLElement,
   options: MountOptions,
 ): Promise<EditorMount> => {
-  const documentApi = orca.document;
-  if (documentApi === undefined) {
+  const sessionFactory = orca.document?.session;
+  if (sessionFactory === undefined) {
     throw new Error('Markmap: missing Orca document API');
   }
-  const session = await documentApi.session();
+  const session = await sessionFactory();
   const adapter = createOrcaHost(orca, session);
-  const mount = mountEditor(adapter.host, root, options);
+  let mount: EditorMount;
+  try {
+    mount = mountEditor(adapter.host, root, options);
+  } catch (error) {
+    adapter.dispose();
+    session.dispose();
+    throw error;
+  }
+  const flushSubscription = orca.on('editor.flush', async () => {
+    mount.snapshot();
+    await session.flush();
+  });
+  let disposed = false;
 
   return {
     snapshot: () => mount.snapshot(),
     dispose: () => {
-      mount.dispose();
-      adapter.dispose();
-      session.dispose();
+      if (disposed) return;
+      disposed = true;
+      flushSubscription.dispose();
+      try {
+        mount.snapshot();
+      } finally {
+        mount.dispose();
+        adapter.dispose();
+        void session
+          .flush()
+          .catch(() => undefined)
+          .finally(() => {
+            session.dispose();
+          });
+      }
     },
   };
 };

@@ -96,7 +96,7 @@ export const mountOpenChamberEditor = (
     }),
     host.onFileOpen((file) => {
       const doc = toEditorDocument(file);
-      tracker = createFileSaveTracker(doc.encoding === 'text' ? textVersion(doc.content) : null);
+      tracker = createFileSaveTracker(textVersion(doc.encoding === 'text' ? doc.content : ''));
       for (const listener of documentListeners) listener(doc);
     }),
     host.onFileSnapshot(() => toFileSnapshot(mount.snapshot())),

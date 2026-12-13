@@ -43,11 +43,15 @@ describe('host isolation', () => {
     const source = readFileSync(resolve(root, 'orca/main.js'), 'utf8');
     expect(source).not.toContain('connectHost');
     expect(source).not.toContain('@openchamber/sdk');
+    expect(source).not.toContain('openchamber.sdk');
+    expect(source).not.toContain('data-oc-');
   });
 
   test('[R-41] ships the OpenChamber editor bundle without the Orca frame', () => {
     const source = readFileSync(resolve(root, 'editor/main.js'), 'utf8');
     expect(source).not.toContain('orca.document');
     expect(source).not.toContain('window.orca');
+    expect(source).not.toContain('--orca-');
+    expect(source).not.toContain('orca-plugin-frame');
   });
 });

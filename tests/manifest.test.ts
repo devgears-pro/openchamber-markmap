@@ -162,9 +162,14 @@ describe('Orca plugin manifest', () => {
     expect(newFile['template']).toBeUndefined();
   });
 
-  test('[R-39] ships the Orca icon', () => {
+  test('[R-39] ships a square Orca icon', () => {
     const icon = textOf(manifest['icon'], 'plugin icon');
-    expect(() => readFileSync(resolve(root, icon))).not.toThrow();
+    const bytes = readFileSync(resolve(root, icon));
+
+    expect(bytes.length).toBeLessThanOrEqual(256 * 1024);
+    expect([...bytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect(bytes.readUInt32BE(16)).toBe(bytes.readUInt32BE(20));
+    expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(128);
   });
 
   test('[R-39] ships the Orca editor entry', () => {
