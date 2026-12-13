@@ -124,6 +124,8 @@ describe('Orca plugin manifest', () => {
   const contributes = recordOf(manifest['contributes'], 'contributes');
   const editors = arrayOf(contributes['customEditors'], 'customEditors');
   const editor = recordOf(editors[0], 'custom editor');
+  const newFiles = arrayOf(contributes['newFiles'], 'newFiles');
+  const newFile = recordOf(newFiles[0], 'new file');
   const engines = recordOf(manifest['engines'], 'engines');
 
   test('[R-39] declares the Orca manifest fields', () => {
@@ -148,6 +150,14 @@ describe('Orca plugin manifest', () => {
     expect(editor['entry']).toBe('orca/index.html');
     expect(editor['frame']).toBe('isolated');
     expect(editor['contentKind']).toBe('text');
+  });
+
+  test('[R-39] declares the Markmap new file', () => {
+    expect(newFiles).toHaveLength(1);
+    expect(newFile['id']).toBe('markmap');
+    expect(newFile['title']).toBe('New Markmap drawing');
+    expect(newFile['extension']).toBe('.markmap.md');
+    expect(newFile['template']).toBeUndefined();
   });
 
   test('[R-39] ships the Orca editor entry', () => {

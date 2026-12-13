@@ -23,6 +23,13 @@
         "frame": "isolated",
         "contentKind": "text"
       }
+    ],
+    "newFiles": [
+      {
+        "id": "markmap",
+        "title": "New Markmap drawing",
+        "extension": ".markmap.md"
+      }
     ]
   }
 }
