@@ -223,3 +223,21 @@ An invalid command, such as a line break in a heading label, keeps the document 
 ### R-38 Convention diagnostics
 
 A standalone CLI script validates Markmap files for convention issues defined by R-34 and exits non-zero when any file has issues. The merge gate includes convention validation. The editor shows a non-blocking host toast when convention issues are detected in an opened file or introduced by an edit. Convention errors never break the rendered tree, corrupt document bytes, or block editing; invalid conventions are preserved safely without interfering with normal editing.
+
+## UR-10 Install in Orca
+
+> **When** I open a Markmap file in Orca,
+> **I want** the same map editor in the editor tab,
+> **so I can** shape the plan there without leaving Orca.
+
+### R-39 Orca manifest
+
+The package ships an Orca manifest with manifest format 2, the plugin id `openchamber-markmap`, the display name `Markmap`, a version equal to `package.json`, the `sandboxed-ui` execution profile, plugin API 1, and `engines.orca` `>=1.4.248`. It declares one custom editor `markmap` titled `Markmap` for `.markmap.md`, `.mm.md`, and `.mindmap.md` files, opening `orca/index.html` in an isolated frame with `text` content. The entry page loads one classic script, and the built bundle is a self-contained IIFE under the bundle budget.
+
+### R-40 Orca editor sync
+
+In an Orca frame the editor renders the open document and sends each changed text to the Orca session, skipping an unchanged value. A replacement from outside the editor remounts the map with the new text. The map follows the Orca light or dark mode, including live theme changes, and Orca frame variables reach the editor theme tokens. A notice or an unsupported file logs a warning, and an http(s) node link opens through the Orca shell during the click. A read-only file renders without editing, and dispose releases the Orca document session, theme listener, and map.
+
+### R-41 Host isolation
+
+The OpenChamber and Orca entries mount the same Markmap core through separate host adapters. The core, the Orca adapter, and the Orca bundle import or contain no OpenChamber SDK code; the OpenChamber editor bundle and host adapter contain no Orca frame code; and the Orca entry includes no chat block. The OpenChamber editor keeps its snapshot, save tracking, unsupported fallback, theme, toast, and external-link behavior.

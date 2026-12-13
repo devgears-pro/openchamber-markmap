@@ -586,6 +586,13 @@ markmap:
     expect((await host.snapshot()).version).toBe(snapshot.version);
   });
 
+  test('[R-05] exposes the current snapshot from the mounted editor', () => {
+    const { host, app } = mount();
+    host.emitFile(textFile(SOURCE));
+
+    expect(app.snapshot()).toEqual({ content: SOURCE });
+  });
+
   test('[R-20] snapshots an active label draft without a source event', async () => {
     const { host, markmaps } = mount();
     host.emitFile(textFile(SOURCE));

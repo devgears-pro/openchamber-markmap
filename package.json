@@ -20,8 +20,8 @@
   "scripts": {
     "dev": "vite --open /dev/",
     "dev-version": "bun scripts/dev-version.ts",
-    "build": "vite build && vite build --config vite.config.chat.ts && bun scripts/minify.ts",
-    "check:bundle-fresh": "git diff --exit-code -- editor/main.js chat/main.js",
+    "build": "vite build && vite build --config vite.config.chat.ts && vite build --config vite.config.orca.ts && bun scripts/minify.ts",
+    "check:bundle-fresh": "git diff --exit-code -- editor/main.js chat/main.js orca/main.js",
     "check:conventions": "bun scripts/check-conventions.ts",
     "check:requirements": "bun scripts/check-requirements.ts",
     "check:trace-fresh": "git ls-files --error-unmatch docs/trace.md && git diff HEAD --exit-code -- docs/trace.md",

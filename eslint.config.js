@@ -8,6 +8,7 @@ export default defineConfig(
       'coverage/**',
       'editor/main.js',
       'chat/main.js',
+      'orca/main.js',
       'node_modules/**',
       'vendor/**',
       'test-results/**',

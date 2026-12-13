@@ -1,9 +1,9 @@
 import { connectHost } from '@openchamber/sdk';
 
-import { mountApp } from './app';
+import { mountOpenChamberEditor } from './hosts/openchamber/editor';
 import { createMarkmapView } from './markmap/view';
 
 const root = document.querySelector<HTMLElement>('#root');
 if (root === null) throw new Error('Markmap: missing #root');
 
-mountApp(connectHost(), root, { createMarkmap: createMarkmapView });
+mountOpenChamberEditor(connectHost(), root, { createMarkmap: createMarkmapView });

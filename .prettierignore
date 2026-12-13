@@ -1,6 +1,7 @@
 coverage/
 editor/main.js
 chat/main.js
+orca/main.js
 node_modules/
 playwright-report/
 test-results/

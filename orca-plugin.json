@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "openchamber-markmap",
+  "name": "Markmap",
+  "version": "0.6.0-dev.220",
+  "description": "Markmap mind map editor for Markmap Markdown files.",
+  "license": "MIT",
+  "repository": "https://github.com/devgears-pro/openchamber-markmap",
+  "homepage": "https://github.com/devgears-pro/openchamber-markmap",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "contributes": {
+    "customEditors": [
+      {
+        "id": "markmap",
+        "title": "Markmap",
+        "extensions": [".markmap.md", ".mm.md", ".mindmap.md"],
+        "entry": "orca/index.html",
+        "frame": "isolated",
+        "contentKind": "text"
+      }
+    ]
+  }
+}

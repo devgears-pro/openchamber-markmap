@@ -7,6 +7,29 @@ import { describe, expect, test } from 'vitest';
 
 const root = resolve(import.meta.dirname, '..');
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const parseJson = (text: string): unknown => {
+  const value: unknown = JSON.parse(text);
+  return value;
+};
+
+const recordOf = (value: unknown, name: string): Record<string, unknown> => {
+  if (!isRecord(value)) throw new Error(`Expected ${name} to be an object`);
+  return value;
+};
+
+const arrayOf = (value: unknown, name: string): unknown[] => {
+  if (!Array.isArray(value)) throw new Error(`Expected ${name} to be an array`);
+  return value;
+};
+
+const textOf = (value: unknown, name: string): string => {
+  if (typeof value !== 'string') throw new Error(`Expected ${name} to be a string`);
+  return value;
+};
+
 describe('extension manifest', () => {
   const result = parseManifestJson(readFileSync(resolve(root, 'package.json'), 'utf8'));
 
@@ -85,6 +108,50 @@ describe('extension manifest', () => {
     if (!result.ok) throw new Error(result.message);
     const entry = result.manifest.contributes.blocks?.[0]?.entry;
     if (entry === undefined) throw new Error('No chat block entry');
+    expect(() => readFileSync(resolve(root, entry))).not.toThrow();
+  });
+});
+
+describe('Orca plugin manifest', () => {
+  const manifest = recordOf(
+    parseJson(readFileSync(resolve(root, 'orca-plugin.json'), 'utf8')),
+    'manifest',
+  );
+  const packageJson = recordOf(
+    parseJson(readFileSync(resolve(root, 'package.json'), 'utf8')),
+    'package.json',
+  );
+  const contributes = recordOf(manifest['contributes'], 'contributes');
+  const editors = arrayOf(contributes['customEditors'], 'customEditors');
+  const editor = recordOf(editors[0], 'custom editor');
+  const engines = recordOf(manifest['engines'], 'engines');
+
+  test('[R-39] declares the Orca manifest fields', () => {
+    expect(manifest['$schema']).toBe(
+      'https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json',
+    );
+    expect(manifest['manifestVersion']).toBe(2);
+    expect(manifest['id']).toBe('openchamber-markmap');
+    expect(manifest['name']).toBe('Markmap');
+    expect(manifest['version']).toBe(packageJson['version']);
+    expect(manifest['license']).toBe('MIT');
+    expect(manifest['execution']).toBe('sandboxed-ui');
+    expect(manifest['pluginApi']).toBe(1);
+    expect(engines['orca']).toBe('>=1.4.248');
+  });
+
+  test('[R-39] declares the Markmap custom editor', () => {
+    expect(editors).toHaveLength(1);
+    expect(editor['id']).toBe('markmap');
+    expect(editor['title']).toBe('Markmap');
+    expect(editor['extensions']).toEqual(['.markmap.md', '.mm.md', '.mindmap.md']);
+    expect(editor['entry']).toBe('orca/index.html');
+    expect(editor['frame']).toBe('isolated');
+    expect(editor['contentKind']).toBe('text');
+  });
+
+  test('[R-39] ships the Orca editor entry', () => {
+    const entry = textOf(editor['entry'], 'editor entry');
     expect(() => readFileSync(resolve(root, entry))).not.toThrow();
   });
 });
