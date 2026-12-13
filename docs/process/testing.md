@@ -31,7 +31,7 @@ Coverage is not a substitute for assertions. A test that calls code without chec
 
 ## Requirement traceability
 
-Every requirement ID from `docs/requirements.md` appears in at least one test name as `[R-xx]`. Every test file has at least one ID. `bun run check:requirements` enforces both directions and fails on unknown IDs.
+Proof tests are `tests/**/*.test.ts` and `tests/acceptance/*.spec.ts`; screenshot specs are evidence tooling, not proof. Every requirement ID from `docs/requirements.md` appears in at least one proof test name as `[R-xx]`, every proof test file has at least one ID, and the traceability table row matches the files that carry the ID. `bun run check:requirements` enforces both directions plus the table, and fails on an unknown, missing, stale, or unlisted entry.
 
 When a requirement changes:
 
