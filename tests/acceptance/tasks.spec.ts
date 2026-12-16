@@ -65,6 +65,12 @@ test('[R-43] shows a flat task panel with markers, completed rows, filtering, an
 
   await expect(panelOf(page)).toBeHidden();
   await openPanel(page);
+  expect(
+    await panelOf(page).evaluate((element) =>
+      element.parentElement?.classList.contains('mm-stage'),
+    ),
+  ).toBe(true);
+  await expect(page.locator('.mm-editor-surface .mm-task-panel')).toHaveCount(0);
   expect(await rowTitles(page)).toEqual([
     'Write validator tests',
     'Design task panel',
