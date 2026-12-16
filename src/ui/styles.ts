@@ -220,7 +220,6 @@ const MARKMAP_CSS = `
     color: var(--oc-fg, #ececf1);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
     font: 400 12.5px/1.35 var(--oc-font, system-ui, -apple-system, "Segoe UI", sans-serif);
-    text-align: left;
     user-select: none;
   }
   .mm-task-panel[hidden] {
@@ -238,18 +237,15 @@ const MARKMAP_CSS = `
   .mm-task-title {
     font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.2px;
   }
   .mm-task-count {
     color: var(--oc-muted, #8d8d99);
     font-size: 11px;
-    font-variant-numeric: tabular-nums;
   }
   .mm-task-hide {
     margin-left: auto;
     width: 24px;
     height: 24px;
-    border-radius: 5px;
   }
   .mm-task-hide[aria-pressed="true"] {
     background: var(--oc-hover, rgba(255, 255, 255, 0.06));
@@ -276,9 +272,6 @@ const MARKMAP_CSS = `
     font: inherit;
     text-align: left;
     cursor: pointer;
-  }
-  .mm-task-panel-readonly .mm-task-row {
-    padding-left: 10px;
   }
   .mm-task-row:hover {
     background: var(--oc-hover, rgba(255, 255, 255, 0.06));
@@ -335,11 +328,6 @@ const MARKMAP_CSS = `
     display: grid;
     place-items: center;
     flex: none;
-    width: 16px;
-    height: 16px;
-  }
-  .mm-task-state svg {
-    display: block;
     width: 16px;
     height: 16px;
   }

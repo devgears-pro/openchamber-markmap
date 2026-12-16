@@ -1063,7 +1063,7 @@ function insertAfterContainerKey(text, pair, lines, newline) {
 	const key = scalarKey(pair);
 	const keyRange = yamlRange(key);
 	const valueRange = yamlRange(pair.value);
-	const base = valueRange[1] > valueRange[0] ? `${text.slice(0, valueRange[0])}${text.slice(valueRange[1])}` : text;
+	const base = valueRange[1] > valueRange[0] ? `${text.slice(0, valueRange[0]).replace(/[ \t]+$/u, "")}${text.slice(valueRange[1])}` : text;
 	return appendLines(base, lineContentEnd(base, keyRange[1]), lines, `${keyIndent(base, key)}  `, newline);
 }
 function flowInsert(text, map, key, valueText) {
@@ -1114,7 +1114,10 @@ function scalarKey(pair) {
 }
 function removeTaskKey(text, key) {
 	const { contents } = validateYaml(text);
-	const tasks = contents.get("markmap", true).get("tasks", true);
+	if (!isMap(contents)) return text;
+	const markmap = contents.get("markmap", true);
+	if (!isMap(markmap)) return text;
+	const tasks = markmap.get("tasks", true);
 	if (!isMap(tasks)) return text;
 	const pair = mapPair(tasks, key);
 	if (!pair) return text;

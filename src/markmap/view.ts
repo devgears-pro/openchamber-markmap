@@ -54,6 +54,7 @@ export type MarkmapView = {
 
 export type MarkmapMount = {
   surface: HTMLElement;
+  overlay?: HTMLElement;
   svg: SVGSVGElement;
   markdown: string;
   colorScheme: MarkmapColorScheme;
@@ -323,7 +324,7 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
       },
       onMove: moveTask,
     });
-    mount.surface.append(tasksPanel.element);
+    (mount.overlay ?? mount.surface).append(tasksPanel.element);
     disposeTaskPanel = () => {
       tasksPanel.destroy();
     };

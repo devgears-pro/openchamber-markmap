@@ -381,24 +381,55 @@ var MarkmapEditor = class {
 		return this.layout;
 	}
 	selectNode(nodeId) {
-		const node = this.doc.nodes.get(nodeId);
-		if (!node) return false;
+		const path = this.pathOf(nodeId);
+		if (path === null) return false;
 		if (this.notes && this.commitNotes({ keepOpen: false }) === "error") return false;
 		if (this.editing && this.commitEditing() === "error") return false;
-		this.view.focusNode(nodeId, { animate: false });
+		const node = this.nodeAtPath(path);
+		if (node === void 0) return false;
+		this.view.focusNode(node.id, { animate: false });
 		this.selectionOffset = node.label?.start ?? node.block?.start ?? 0;
-		this.select(nodeId, { reveal: false });
+		this.select(node.id, { reveal: false });
 		return true;
 	}
 	moveTask(nodeId, index) {
+		const path = this.pathOf(nodeId);
+		if (path === null) return false;
 		if (this.notes && this.commitNotes({ keepOpen: false }) === "error") return false;
 		if (this.editing && this.commitEditing() === "error") return false;
+		const node = this.nodeAtPath(path);
+		if (node === void 0) return false;
 		return this.run({
 			type: "moveTask",
-			node: nodeId,
+			node: node.id,
 			index,
 			random: this.random
 		}) !== null;
+	}
+	pathOf(nodeId) {
+		let current = this.doc.nodes.get(nodeId);
+		if (current === void 0) return null;
+		const path = [];
+		while (current.parent !== null) {
+			const parent = this.doc.nodes.get(current.parent);
+			if (parent === void 0) return null;
+			const index = parent.children.indexOf(current.id);
+			if (index === -1) return null;
+			path.unshift(index);
+			current = parent;
+		}
+		return path;
+	}
+	nodeAtPath(path) {
+		let current = this.doc.nodes.get(this.doc.root);
+		if (current === void 0) return void 0;
+		for (const index of path) {
+			const childId = current.children[index];
+			if (childId === void 0) return void 0;
+			current = this.doc.nodes.get(childId);
+			if (current === void 0) return void 0;
+		}
+		return current;
 	}
 	setTaskPanelState(open, hideCompleted) {
 		if (this.notes && this.commitNotes({ keepOpen: false }) === "error") return false;

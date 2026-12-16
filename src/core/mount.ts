@@ -141,6 +141,7 @@ export const mountEditor = (
     if (state.view === null) {
       const result = options.createMarkmap({
         surface,
+        overlay: stage,
         svg,
         markdown: state.text,
         colorScheme: state.colorScheme,

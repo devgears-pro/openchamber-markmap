@@ -333,6 +333,7 @@ type Setup = {
     update: ReturnType<typeof vi.fn>;
   };
   surface: HTMLDivElement;
+  overlay: HTMLDivElement;
   svg: SVGSVGElement;
   onSource: Mock<(change: MarkmapSourceChange) => void>;
   onDraft: Mock<(change: MarkmapSourceChange) => void>;
@@ -354,6 +355,7 @@ const setup = (): Setup => {
     update: vi.fn(),
   };
   const surface = document.createElement('div');
+  const overlay = document.createElement('div');
   const onSource = vi.fn<(change: MarkmapSourceChange) => void>();
   const onDraft = vi.fn<(change: MarkmapSourceChange) => void>();
   const onError = vi.fn<(message: string) => void>();
@@ -384,7 +386,18 @@ const setup = (): Setup => {
   mocks.create.mockReturnValue(markmap);
   mocks.createToolbar.mockReturnValue(toolbar);
   mocks.createEditView.mockReturnValue({});
-  return { markmap, toolbar, surface, svg, onSource, onDraft, onError, onOpenUrl, resolved };
+  return {
+    markmap,
+    toolbar,
+    surface,
+    overlay,
+    svg,
+    onSource,
+    onDraft,
+    onError,
+    onOpenUrl,
+    resolved,
+  };
 };
 
 type Mount = Setup & {
@@ -400,6 +413,7 @@ const mount = (
   configure?.(base);
   const options: Parameters<typeof createMarkmapView>[0] = {
     surface: base.surface,
+    overlay: base.overlay,
     svg: base.svg,
     markdown: '# Root',
     colorScheme: 'dark',
@@ -1152,10 +1166,10 @@ describe('Markmap adapter', () => {
   });
 
   test('[R-07] destroys the editor, toolbar, view and SVG children', () => {
-    const { result, markmap, toolbar, svg, surface } = mount();
+    const { result, markmap, toolbar, svg, overlay } = mount();
     if (!result.ok) throw new Error(result.message);
     svg.append(document.createElementNS('http://www.w3.org/2000/svg', 'g'));
-    expect(surface.querySelector('.mm-task-panel')).not.toBeNull();
+    expect(overlay.querySelector('.mm-task-panel')).not.toBeNull();
 
     result.view.destroy();
 
@@ -1163,7 +1177,7 @@ describe('Markmap adapter', () => {
     expect(toolbar.destroy).toHaveBeenCalledOnce();
     expect(markmap.destroy).toHaveBeenCalledOnce();
     expect(svg.childElementCount).toBe(0);
-    expect(surface.querySelector('.mm-task-panel')).toBeNull();
+    expect(overlay.querySelector('.mm-task-panel')).toBeNull();
   });
 
   test('[R-06] reports a parse error without touching the DOM', () => {
@@ -1454,12 +1468,17 @@ const layoutTaskRows = (surface: HTMLElement): void => {
 
 describe('task panel adapter', () => {
   test('[R-43] opens the task panel from frontmatter state and renders ordered entries', () => {
-    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+    const {
+      result,
+      overlay: surface,
+      surface: editorSurface,
+    } = mount({ markdown: OPEN_TASKS }, () => {
       mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
     });
     if (!result.ok) throw new Error(result.message);
 
     const panel = panelOf(surface);
+    expect(editorSurface.querySelector('.mm-task-panel')).toBeNull();
     expect(result.view.tasksOpen).toBe(true);
     expect(panel.hidden).toBe(false);
     expect(panel.querySelector('.mm-task-count')?.textContent).toBe('1/3');
@@ -1470,7 +1489,7 @@ describe('task panel adapter', () => {
   });
 
   test('[R-43] toggles the panel from the view and notifies listeners', () => {
-    const { result, surface } = mount({}, () => {
+    const { result, overlay: surface } = mount({}, () => {
       mocks.orderedTaskEntries.mockReturnValue([taskEntry('a', '○', 'A', 1)]);
     });
     if (!result.ok) throw new Error(result.message);
@@ -1496,7 +1515,7 @@ describe('task panel adapter', () => {
   });
 
   test('[R-43] selects and focuses a node from an editable task row', () => {
-    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+    const { result, overlay: surface } = mount({ markdown: OPEN_TASKS }, () => {
       mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
     });
     if (!result.ok) throw new Error(result.message);
@@ -1509,12 +1528,14 @@ describe('task panel adapter', () => {
   });
 
   test('[R-43] selects, unfolds, and centers a row in a read-only task panel', () => {
-    const { result, surface, markmap, onSource } = mount(
-      { markdown: OPEN_TASKS, editable: false },
-      () => {
-        mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
-      },
-    );
+    const {
+      result,
+      overlay: surface,
+      markmap,
+      onSource,
+    } = mount({ markdown: OPEN_TASKS, editable: false }, () => {
+      mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+    });
     if (!result.ok) throw new Error(result.message);
     markmap.focusNode.mockClear();
 
@@ -1531,7 +1552,7 @@ describe('task panel adapter', () => {
   });
 
   test('[R-44] reorders a task from a dragged row through the editor', () => {
-    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+    const { result, overlay: surface } = mount({ markdown: OPEN_TASKS }, () => {
       mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
     });
     if (!result.ok) throw new Error(result.message);
@@ -1551,7 +1572,7 @@ describe('task panel adapter', () => {
   });
 
   test('[R-45] toggles hide completed through the editor and filters rows', () => {
-    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+    const { result, overlay: surface } = mount({ markdown: OPEN_TASKS }, () => {
       mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
     });
     if (!result.ok) throw new Error(result.message);
@@ -1567,7 +1588,11 @@ describe('task panel adapter', () => {
   });
 
   test('[R-45] keeps panel state unchanged when the editor refuses a frontmatter update', () => {
-    const { result, surface, onError } = mount({}, () => {
+    const {
+      result,
+      overlay: surface,
+      onError,
+    } = mount({}, () => {
       mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
     });
     if (!result.ok) throw new Error(result.message);
@@ -1587,7 +1612,11 @@ describe('task panel adapter', () => {
   test('[R-45] toggles a read-only task panel locally without changing the document', () => {
     const source =
       '---\nmarkmap:\n  tasks:\n    open: true\n    hideCompleted: true\n---\n\n# Root\n';
-    const { result, surface, onSource } = mount({ markdown: source, editable: false }, () => {
+    const {
+      result,
+      overlay: surface,
+      onSource,
+    } = mount({ markdown: source, editable: false }, () => {
       mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
     });
     if (!result.ok) throw new Error(result.message);
@@ -1624,7 +1653,7 @@ describe('task panel adapter', () => {
     editable.result.view.toggleTasks();
     expect(mocks.editorSetTaskPanel).not.toHaveBeenCalled();
     expect(editable.result.view.tasksOpen).toBe(false);
-    expect(panelOf(editable.surface).hidden).toBe(true);
+    expect(panelOf(editable.overlay).hidden).toBe(true);
     expect(editable.onError).toHaveBeenCalledTimes(2);
 
     const readOnly = mount({ editable: false }, () => {
@@ -1634,13 +1663,13 @@ describe('task panel adapter', () => {
     expect(readOnly.onError).toHaveBeenCalledWith(message);
     readOnly.result.view.toggleTasks();
     expect(readOnly.result.view.tasksOpen).toBe(false);
-    expect(panelOf(readOnly.surface).hidden).toBe(true);
+    expect(panelOf(readOnly.overlay).hidden).toBe(true);
     expect(readOnly.onError).toHaveBeenCalledTimes(2);
     expect(mocks.editorSetTaskPanel).not.toHaveBeenCalled();
   });
 
   test('[R-45] refreshes rows and visibility when the editor source changes', () => {
-    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+    const { result, overlay: surface } = mount({ markdown: OPEN_TASKS }, () => {
       mocks.orderedTaskEntries.mockReturnValue([taskEntry('a', '○', 'A', 1)]);
     });
     if (!result.ok) throw new Error(result.message);

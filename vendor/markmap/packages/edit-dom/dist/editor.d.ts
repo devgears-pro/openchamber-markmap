@@ -69,6 +69,8 @@ export declare class MarkmapEditor {
     get currentLayout(): string;
     selectNode(nodeId: string): boolean;
     moveTask(nodeId: string, index: number): boolean;
+    private pathOf;
+    private nodeAtPath;
     setTaskPanelState(open: boolean, hideCompleted: boolean): boolean;
     setLayout(layout: string): void;
     get selectedBoundary(): number | null;
