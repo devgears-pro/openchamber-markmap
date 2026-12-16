@@ -11,6 +11,7 @@ import { createLayoutMenu } from '../ui/layout-menu';
 import { createMarkerMenu } from '../ui/marker-menu';
 import { createNotesMenu } from '../ui/notes-menu';
 import { ensureStyles } from '../ui/styles';
+import { createTaskMenu } from '../ui/task-menu';
 import type { EditorHost, EditorSnapshot } from './contract';
 
 export type MountOptions = {
@@ -74,7 +75,11 @@ export const mountEditor = (
   stage.append(surface, toolbar, notice);
   root.append(stage);
 
+  let offTasksChange: (() => void) | null = null;
+
   const destroyView = (): void => {
+    offTasksChange?.();
+    offTasksChange = null;
     state.view?.destroy();
     state.view = null;
     state.renderedScheme = 'dark';
@@ -157,6 +162,15 @@ export const mountEditor = (
       state.view = result.view;
       state.renderedScheme = state.colorScheme;
       toolbar.replaceChildren(result.view.toolbar);
+      const tasksMenu = createTaskMenu(() => {
+        result.view.toggleTasks();
+      });
+      tasksMenu.setOpen(result.view.tasksOpen);
+      offTasksChange =
+        result.view.onTasksChange?.((open) => {
+          tasksMenu.setOpen(open);
+        }) ?? null;
+      toolbar.append(tasksMenu);
       const layoutMenu = createLayoutMenu(result.view.layout, (layout) => {
         result.view.setLayout(layout);
         if (result.view.layout !== layout) {

@@ -155,7 +155,9 @@ const createFactory = (snapshot: string | null = null): FactoryHarness => {
   const toolbar = document.createElement('div');
   const view: MarkmapView = {
     layout: 'two-sided',
+    tasksOpen: false,
     toolbar,
+    toggleTasks: () => undefined,
     setLayout: () => undefined,
     setColorScheme: (scheme) => {
       colorSchemes.push(scheme);

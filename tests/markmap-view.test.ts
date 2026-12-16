@@ -13,6 +13,7 @@ import type { MarkmapSourceChange } from '../src/markmap/view';
 const mocks = vi.hoisted(() => {
   const editorSelected: { value: string | null } = { value: 'root' };
   const editorFailLayout: { value: boolean } = { value: false };
+  const editorFailTaskPanel: { value: boolean } = { value: false };
   const editorOptions: MarkmapEditorOptions[] = [];
   const sampleDocument: MarkmapModel.Document = {
     conventionIssues: [],
@@ -34,9 +35,15 @@ const mocks = vi.hoisted(() => {
   };
   return {
     editorFailLayout,
+    editorFailTaskPanel,
     sampleDocument,
     parseDocument: vi.fn(),
     labelText: vi.fn(),
+    orderedTaskEntries: vi.fn<(doc?: unknown) => MarkmapModel.TaskEntry[]>(() => []),
+    readTaskPanelState: vi.fn<(frontmatter?: unknown) => MarkmapModel.TaskPanelState>(() => ({
+      open: false,
+      hideCompleted: false,
+    })),
     validateConventions: vi.fn<(doc?: unknown) => MarkmapModel.Issue[]>(() => []),
     newConventionIssues: vi.fn<(before?: unknown, after?: unknown) => MarkmapModel.Issue[]>(
       () => [],
@@ -75,6 +82,9 @@ const mocks = vi.hoisted(() => {
     editorStartEditing: vi.fn(),
     editorCommit: vi.fn(),
     editorSetLayout: vi.fn<(layout: string) => void>(),
+    editorSelectNode: vi.fn<(nodeId: string) => boolean>(() => true),
+    editorMoveTask: vi.fn<(nodeId: string, index: number) => boolean>(() => true),
+    editorSetTaskPanel: vi.fn<(open: boolean, hideCompleted: boolean) => boolean>(() => true),
     editorSnapshotForSave: vi.fn<() => string>(),
     editorInsertBlock: vi.fn<(text: string) => boolean>(() => true),
     editorInsertLabel: vi.fn<(text: string) => boolean>(() => true),
@@ -85,6 +95,8 @@ const mocks = vi.hoisted(() => {
 vi.mock('@markmap/model', () => ({
   parseDocument: mocks.parseDocument,
   labelText: mocks.labelText,
+  orderedTaskEntries: mocks.orderedTaskEntries,
+  readTaskPanelState: mocks.readTaskPanelState,
   validateConventions: mocks.validateConventions,
   newConventionIssues: mocks.newConventionIssues,
 }));
@@ -190,6 +202,35 @@ vi.mock('@markmap/edit-dom', () => ({
       }
     }
 
+    selectNode(nodeId: string): boolean {
+      return mocks.editorSelectNode(nodeId);
+    }
+
+    moveTask(nodeId: string, index: number): boolean {
+      return mocks.editorMoveTask(nodeId, index);
+    }
+
+    setTaskPanelState(open: boolean, hideCompleted: boolean): boolean {
+      const result = mocks.editorSetTaskPanel(open, hideCompleted);
+      if (mocks.editorFailTaskPanel.value) return false;
+      if (!result) return false;
+      const lines: string[] = [];
+      if (open) lines.push('    open: true');
+      if (hideCompleted) lines.push('    hideCompleted: true');
+      const source =
+        lines.length > 0
+          ? `---\nmarkmap:\n  tasks:\n${lines.join('\n')}\n---\n\n# Root\n`
+          : '# Root\n';
+      mocks.editorSource.value = source;
+      const options = mocks.editorOptions[mocks.editorOptions.length - 1];
+      options?.onChange?.({
+        source,
+        selection: 0,
+        document: mocks.sampleDocument,
+      });
+      return true;
+    }
+
     snapshot(): string {
       return mocks.editorSnapshotForSave();
     }
@@ -201,7 +242,7 @@ vi.mock('@markmap/edit-dom', () => ({
 }));
 
 const { createMarkmapView } = await import('../src/markmap/view');
-const { parseDocument: parseRealDocument } =
+const { parseDocument: parseRealDocument, readTaskPanelState: realReadTaskPanelState } =
   await vi.importActual<typeof MarkmapModel>('@markmap/model');
 
 type FakeMarkmap = {
@@ -319,18 +360,23 @@ const setup = (): Setup => {
     options: { colorScheme: 'light', layout: layoutFor('two-sided') },
     warnings: [],
   };
-  mocks.parseDocument.mockImplementation((source: string) => ({
-    tree:
-      source.trim() === ''
-        ? root
-        : {
-            ...root,
-            content: [{ type: 'text', value: source.trim() }],
-            source: { block: { start: 0, end: source.length } },
-          },
-    frontmatter: {},
-    document: { conventionIssues: [] },
-  }));
+  mocks.parseDocument.mockImplementation((source: string) => {
+    const real = parseRealDocument(source);
+    return {
+      tree:
+        source.trim() === ''
+          ? root
+          : {
+              ...root,
+              content: [{ type: 'text', value: source.trim() }],
+              source: { block: { start: 0, end: source.length } },
+            },
+      frontmatter: real.frontmatter,
+      document: real.document,
+    };
+  });
+  mocks.orderedTaskEntries.mockReturnValue([]);
+  mocks.readTaskPanelState.mockImplementation(realReadTaskPanelState);
   mocks.resolveViewOptions.mockReturnValue(resolved);
   mocks.create.mockReturnValue(markmap);
   mocks.createToolbar.mockReturnValue(toolbar);
@@ -386,6 +432,7 @@ afterEach(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.editorOptions.length = 0;
+  mocks.editorFailTaskPanel.value = false;
   mocks.editorSelected.value = 'root';
   mocks.editorEditing.value = false;
   mocks.editorEditingNotes.value = false;
@@ -1101,9 +1148,10 @@ describe('Markmap adapter', () => {
   });
 
   test('[R-07] destroys the editor, toolbar, view and SVG children', () => {
-    const { result, markmap, toolbar, svg } = mount();
+    const { result, markmap, toolbar, svg, surface } = mount();
     if (!result.ok) throw new Error(result.message);
     svg.append(document.createElementNS('http://www.w3.org/2000/svg', 'g'));
+    expect(surface.querySelector('.mm-task-panel')).not.toBeNull();
 
     result.view.destroy();
 
@@ -1111,6 +1159,7 @@ describe('Markmap adapter', () => {
     expect(toolbar.destroy).toHaveBeenCalledOnce();
     expect(markmap.destroy).toHaveBeenCalledOnce();
     expect(svg.childElementCount).toBe(0);
+    expect(surface.querySelector('.mm-task-panel')).toBeNull();
   });
 
   test('[R-06] reports a parse error without touching the DOM', () => {
@@ -1343,5 +1392,252 @@ describe('Markmap adapter', () => {
         document: parseRealDocument('# Next').document,
       });
     }).not.toThrow();
+  });
+});
+
+type TaskEntryFixture = MarkmapModel.TaskEntry;
+
+const taskEntry = (
+  nodeId: string,
+  marker: TaskEntryFixture['marker'],
+  title: string,
+  index: number,
+  weight: number | null = null,
+): TaskEntryFixture => ({
+  nodeId,
+  marker,
+  title,
+  completed: marker === '✅',
+  defaultWeight: index * 1_000_000,
+  weight,
+  effectiveWeight: weight ?? index * 1_000_000,
+});
+
+const TASK_ENTRIES: TaskEntryFixture[] = [
+  taskEntry('a', '○', 'Design task panel', 1),
+  taskEntry('b', '✅', 'Audit markers', 2),
+  taskEntry('c', '◐', 'Wire priority drag', 3),
+];
+
+const OPEN_TASKS = '---\nmarkmap:\n  tasks:\n    open: true\n---\n\n# Root\n';
+
+const panelOf = (surface: HTMLElement): HTMLElement => {
+  const panel = surface.querySelector('.mm-task-panel');
+  if (!(panel instanceof HTMLElement)) throw new Error('No task panel');
+  return panel;
+};
+
+const taskRowIds = (surface: HTMLElement): string[] =>
+  [...surface.querySelectorAll<HTMLButtonElement>('.mm-task-row')].map(
+    (row) => row.dataset['nodeId'] ?? '',
+  );
+
+const taskRow = (surface: HTMLElement, nodeId: string): HTMLButtonElement => {
+  const row = surface.querySelector<HTMLButtonElement>(`button[data-node-id="${nodeId}"]`);
+  if (row === null) throw new Error(`No task row ${nodeId}`);
+  return row;
+};
+
+const dragEvent = (target: EventTarget, type: string, init: PointerEventInit): void => {
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, ...init }));
+};
+
+const layoutTaskRows = (surface: HTMLElement): void => {
+  [...surface.querySelectorAll<HTMLButtonElement>('.mm-task-row')].forEach((row, index) => {
+    row.getBoundingClientRect = () => new DOMRect(0, index * 32, 300, 32);
+  });
+};
+
+describe('task panel adapter', () => {
+  test('[R-43] opens the task panel from frontmatter state and renders ordered entries', () => {
+    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+      mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+    });
+    if (!result.ok) throw new Error(result.message);
+
+    const panel = panelOf(surface);
+    expect(result.view.tasksOpen).toBe(true);
+    expect(panel.hidden).toBe(false);
+    expect(panel.querySelector('.mm-task-count')?.textContent).toBe('1/3');
+    expect(taskRowIds(surface)).toEqual(['a', 'b', 'c']);
+    expect(taskRow(surface, 'b').classList.contains('mm-task-row-done')).toBe(true);
+    expect(taskRow(surface, 'a').querySelector('.mm-task-state svg')).not.toBeNull();
+    expect(mocks.orderedTaskEntries).toHaveBeenCalledWith(parseRealDocument(OPEN_TASKS).document);
+  });
+
+  test('[R-43] toggles the panel from the view and notifies listeners', () => {
+    const { result, surface } = mount({}, () => {
+      mocks.orderedTaskEntries.mockReturnValue([taskEntry('a', '○', 'A', 1)]);
+    });
+    if (!result.ok) throw new Error(result.message);
+    const panel = panelOf(surface);
+    const listener = vi.fn<(open: boolean) => void>();
+    const off = result.view.onTasksChange?.(listener);
+    expect(panel.hidden).toBe(true);
+
+    result.view.toggleTasks();
+
+    expect(mocks.editorSetTaskPanel).toHaveBeenCalledWith(true, false);
+    expect(result.view.tasksOpen).toBe(true);
+    expect(panel.hidden).toBe(false);
+    expect(listener).toHaveBeenCalledWith(true);
+    off?.();
+
+    result.view.toggleTasks();
+
+    expect(mocks.editorSetTaskPanel).toHaveBeenLastCalledWith(false, false);
+    expect(result.view.tasksOpen).toBe(false);
+    expect(panel.hidden).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  test('[R-43] selects and focuses a node from an editable task row', () => {
+    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+      mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+    });
+    if (!result.ok) throw new Error(result.message);
+    mocks.editorFocus.mockClear();
+
+    taskRow(surface, 'b').click();
+
+    expect(mocks.editorSelectNode).toHaveBeenCalledWith('b');
+    expect(mocks.editorFocus).toHaveBeenCalledOnce();
+  });
+
+  test('[R-43] selects, unfolds, and centers a row in a read-only task panel', () => {
+    const { result, surface, markmap, onSource } = mount(
+      { markdown: OPEN_TASKS, editable: false },
+      () => {
+        mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+      },
+    );
+    if (!result.ok) throw new Error(result.message);
+    markmap.focusNode.mockClear();
+
+    expect(surface.querySelector('.mm-task-grip')).toBeNull();
+    expect(panelOf(surface).classList.contains('mm-task-panel-readonly')).toBe(true);
+
+    taskRow(surface, 'c').click();
+
+    expect(markmap.focusNode).toHaveBeenCalledWith('c', { animate: false });
+    expect(taskRow(surface, 'c').classList.contains('mm-task-row-selected')).toBe(true);
+    expect(mocks.editorSelectNode).not.toHaveBeenCalled();
+    expect(mocks.editorSetTaskPanel).not.toHaveBeenCalled();
+    expect(onSource).not.toHaveBeenCalled();
+  });
+
+  test('[R-44] reorders a task from a dragged row through the editor', () => {
+    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+      mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+    });
+    if (!result.ok) throw new Error(result.message);
+    layoutTaskRows(surface);
+
+    dragEvent(taskRow(surface, 'a'), 'pointerdown', {
+      pointerId: 1,
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    dragEvent(window, 'pointermove', { pointerId: 1, clientX: 10, clientY: 55 });
+    dragEvent(window, 'pointerup', { pointerId: 1, clientX: 10, clientY: 55 });
+
+    expect(mocks.editorMoveTask).toHaveBeenCalledWith('a', 1);
+    expect(mocks.orderedTaskEntries.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  test('[R-45] toggles hide completed through the editor and filters rows', () => {
+    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+      mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+    });
+    if (!result.ok) throw new Error(result.message);
+    const hide = panelOf(surface).querySelector<HTMLButtonElement>('.mm-task-hide');
+    if (hide === null) throw new Error('No hide button');
+
+    hide.click();
+
+    expect(mocks.editorSetTaskPanel).toHaveBeenCalledWith(true, true);
+    expect(result.view.tasksOpen).toBe(true);
+    expect(taskRowIds(surface)).toEqual(['a', 'c']);
+    expect(panelOf(surface).querySelector('.mm-task-count')?.textContent).toBe('1/3');
+  });
+
+  test('[R-45] keeps panel state unchanged when the editor refuses a frontmatter update', () => {
+    const { result, surface, onError } = mount({}, () => {
+      mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+    });
+    if (!result.ok) throw new Error(result.message);
+    const listener = vi.fn<(open: boolean) => void>();
+    result.view.onTasksChange?.(listener);
+    mocks.editorFailTaskPanel.value = true;
+
+    result.view.toggleTasks();
+
+    expect(mocks.editorSetTaskPanel).toHaveBeenCalledWith(true, false);
+    expect(result.view.tasksOpen).toBe(false);
+    expect(panelOf(surface).hidden).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  test('[R-45] toggles a read-only task panel locally without changing the document', () => {
+    const source =
+      '---\nmarkmap:\n  tasks:\n    open: true\n    hideCompleted: true\n---\n\n# Root\n';
+    const { result, surface, onSource } = mount({ markdown: source, editable: false }, () => {
+      mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+    });
+    if (!result.ok) throw new Error(result.message);
+    const listener = vi.fn<(open: boolean) => void>();
+    result.view.onTasksChange?.(listener);
+    expect(taskRowIds(surface)).toEqual(['a', 'c']);
+
+    result.view.toggleTasks();
+    expect(result.view.tasksOpen).toBe(false);
+    expect(panelOf(surface).hidden).toBe(true);
+    expect(listener).toHaveBeenLastCalledWith(false);
+
+    result.view.toggleTasks();
+    expect(result.view.tasksOpen).toBe(true);
+    expect(panelOf(surface).hidden).toBe(false);
+    expect(listener).toHaveBeenLastCalledWith(true);
+
+    const hide = panelOf(surface).querySelector<HTMLButtonElement>('.mm-task-hide');
+    if (hide === null) throw new Error('No hide button');
+    hide.click();
+    expect(taskRowIds(surface)).toEqual(['a', 'b', 'c']);
+    expect(mocks.editorSetTaskPanel).not.toHaveBeenCalled();
+    expect(onSource).not.toHaveBeenCalled();
+  });
+
+  test('[R-45] refreshes rows and visibility when the editor source changes', () => {
+    const { result, surface } = mount({ markdown: OPEN_TASKS }, () => {
+      mocks.orderedTaskEntries.mockReturnValue([taskEntry('a', '○', 'A', 1)]);
+    });
+    if (!result.ok) throw new Error(result.message);
+    const listener = vi.fn<(open: boolean) => void>();
+    result.view.onTasksChange?.(listener);
+    const editor = mocks.editorOptions[0];
+    if (editor === undefined) throw new Error('No editor');
+    mocks.orderedTaskEntries.mockReturnValue(TASK_ENTRIES);
+
+    const closedSource = '# Root\n';
+    editor.onChange?.({
+      source: closedSource,
+      selection: 0,
+      document: parseRealDocument(closedSource).document,
+    });
+    expect(result.view.tasksOpen).toBe(false);
+    expect(panelOf(surface).hidden).toBe(true);
+    expect(panelOf(surface).querySelector('.mm-task-count')?.textContent).toBe('1/3');
+    expect(listener).toHaveBeenLastCalledWith(false);
+
+    editor.onChange?.({
+      source: OPEN_TASKS,
+      selection: 0,
+      document: parseRealDocument(OPEN_TASKS).document,
+    });
+    expect(result.view.tasksOpen).toBe(true);
+    expect(panelOf(surface).hidden).toBe(false);
+    expect(listener).toHaveBeenLastCalledWith(true);
   });
 });

@@ -14,6 +14,7 @@ import graph from './graph.md?raw';
 import relationshipRouting from './relationship-routing.md?raw';
 import move from './move.md?raw';
 import notes from './notes.md?raw';
+import tasks from './tasks.md?raw';
 import showcase from './showcase.md?raw';
 import title from './title.md?raw';
 import titleBody from './title-body.md?raw';
@@ -55,6 +56,7 @@ const maps: Record<string, { content: string; name: string }> = {
     name: 'relationship-routing.markmap.md',
   },
   notes: { content: notes, name: 'notes.markmap.md' },
+  tasks: { content: tasks, name: 'tasks.markmap.md' },
   move: { content: move, name: 'move.markmap.md' },
   title: { content: title, name: 'title.markmap.md' },
   'title-body': { content: titleBody, name: 'title-body.markmap.md' },

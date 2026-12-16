@@ -61,7 +61,11 @@ describe('R-34 identity markers', () => {
   test('[R-34] gives a title or synthetic root the implicit root identity', () => {
     for (const source of ['---\ntitle: Root\n---\n\n- A\n', '- A\n']) {
       const doc = model.parseDocument(source).document;
-      expect(doc.nodes.get(doc.root)?.identity).toEqual({ id: 'root', range: null });
+      expect(doc.nodes.get(doc.root)?.identity).toEqual({
+        id: 'root',
+        range: null,
+        weight: null,
+      });
       expect(model.validateConventions(doc)).toEqual([]);
     }
   });
@@ -124,7 +128,11 @@ describe('R-34 identity markers', () => {
   test('[R-34] rejects a marker on the source-heading root', () => {
     const source = `# Root <!-- ^a -->\n\n- A\n\n<!-- markmap: graph\nedges:\n  - from: a\n    to: root\n-->\n`;
     const doc = model.parseDocument(source).document;
-    expect(doc.nodes.get(doc.root)?.identity).toEqual({ id: 'root', range: null });
+    expect(doc.nodes.get(doc.root)?.identity).toEqual({
+      id: 'root',
+      range: null,
+      weight: null,
+    });
     expect(codes(doc)).toContain('E_IDENTITY');
   });
 
@@ -151,6 +159,92 @@ describe('R-34 identity markers', () => {
   test('[R-34] rejects an identity that no edge or group references', () => {
     const doc = model.parseDocument(`# Root\n\n- A <!-- ^a -->\n- B\n`).document;
     expect(codes(doc)).toContain('E_IDENTITY');
+  });
+
+  test('[R-34] parses and validates task weight markers', () => {
+    const source = '# Root\n\n- ○ First <!-- ^a,250 -->\n- ✅ Done <!-- ^b,9007199254740991 -->\n';
+    const doc = model.parseDocument(source).document;
+    expect(find(doc, '○ First').identity).toMatchObject({ id: 'a', weight: 250 });
+    expect(find(doc, '✅ Done').identity).toMatchObject({
+      id: 'b',
+      weight: 9_007_199_254_740_991,
+    });
+    expect(model.validateConventions(doc)).toEqual([]);
+    expect(doc.source).toBe(source);
+
+    for (const payload of ['a,0', 'a,01', 'a,-1', 'a,abc', 'a,9007199254740992']) {
+      const invalidSource = `# Root\n\n- ○ Task <!-- ^${payload} -->\n`;
+      const invalid = model.parseDocument(invalidSource).document;
+      expect(find(invalid, '○ Task').identity).toBeNull();
+      expect(codes(invalid)).toContain('E_IDENTITY');
+      expect(invalid.source).toBe(invalidSource);
+    }
+  });
+
+  test('[R-34] rejects weights on the root or a non-task node and allows weighted task markers', () => {
+    const root = model.parseDocument('# Root <!-- ^r,10 -->\n').document;
+    expect(codes(root)).toContain('E_IDENTITY');
+    const nonTaskSource = '# Root\n\n- Note <!-- ^n,10 -->\n';
+    const nonTask = model.parseDocument(nonTaskSource).document;
+    expect(find(nonTask, 'Note').identity).toMatchObject({ id: 'n', weight: null });
+    expect(codes(nonTask)).toContain('E_IDENTITY');
+    expect(nonTask.source).toBe(nonTaskSource);
+
+    const weighted = model.parseDocument('# Root\n\n- ○ Task <!-- ^t,500 -->\n').document;
+    expect(model.validateConventions(weighted)).toEqual([]);
+  });
+
+  test('[R-34] drops weights on copy and paste while keeping referenced identities', () => {
+    const source = `# Root\n\n- Group\n  - ○ A <!-- ^a,500 -->\n  - ○ B <!-- ^b,250 -->\n\n<!-- markmap: graph\nedges:\n  - from: a\n    to: b\n-->\n`;
+    const doc = model.parseDocument(source).document;
+    const copied = edit.copyBlock(doc, find(doc, 'Group').id, { random });
+    expect(copied).not.toBeNull();
+    if (copied === null) throw new Error('No copied block');
+    expect(copied).not.toContain(',500');
+    expect(copied).not.toContain(',250');
+    const fragment = model.parseDocument(copied).document;
+    expect(model.taskEntries(fragment).every((entry) => entry.weight === null)).toBe(true);
+    expect(model.validateConventions(fragment)).toEqual([]);
+
+    const target = model.parseDocument('# Root\n\n- Target\n').document;
+    const pasted = edit.applyCommand(target, {
+      type: 'insertBlock',
+      node: find(target, 'Target').id,
+      text: '- ○ P <!-- ^p,500 -->\n\n<!-- markmap: graph\nedges:\n  - from: p\n    to: root\n-->',
+    });
+    expect(pasted.document.source).not.toContain(',500');
+    expect(model.taskEntries(pasted.document).every((entry) => entry.weight === null)).toBe(true);
+    expect(model.validateConventions(pasted.document)).toEqual([]);
+  });
+
+  test('[R-34] preserves weighted unreferenced markers on cleanup and removes deleted subtrees', () => {
+    const source = `# Root\n\n- ○ Keep <!-- ^k,300 -->\n- ○ Ref <!-- ^r,200 -->\n- Item <!-- ^i -->\n- ○ Grouped <!-- ^g,100 -->\n\n<!-- markmap: graph\nedges:\n  - from: r\n    to: root\n  - from: i\n    to: root\ngroups:\n  - roots: [g]\n    label: G\n-->\n`;
+    const doc = model.parseDocument(source).document;
+    const afterEdge = edit.applyCommand(doc, { type: 'deleteEdge', from: 'r', to: 'root' });
+    expect(find(afterEdge.document, '○ Ref').identity).toMatchObject({ id: 'r', weight: 200 });
+    const afterGroup = edit.applyCommand(afterEdge.document, {
+      type: 'deleteGroup',
+      groupIndex: 0,
+    });
+    expect(find(afterGroup.document, '○ Grouped').identity).toMatchObject({
+      id: 'g',
+      weight: 100,
+    });
+    expect(find(afterGroup.document, '○ Keep').identity).toMatchObject({
+      id: 'k',
+      weight: 300,
+    });
+    expect(model.validateConventions(afterGroup.document)).toEqual([]);
+
+    const subtree = model.parseDocument(
+      `# Root\n\n- Parent\n  - ○ Child <!-- ^c,400 -->\n- Other\n\n<!-- markmap: graph\nedges:\n  - from: c\n    to: root\n-->\n`,
+    ).document;
+    const deleted = edit.applyCommand(subtree, {
+      type: 'delete',
+      node: find(subtree, 'Parent').id,
+    });
+    expect(deleted.document.source).toBe('# Root\n\n- Other\n');
+    expect(deleted.document.graph.edges).toHaveLength(0);
   });
 });
 

@@ -134,10 +134,12 @@ type FakeFactory = {
   snapshots: () => number;
   notesEdits: () => number;
   groupCreates: () => number;
+  taskToggles: () => number;
   setSnapshotContent: (content: string | null) => void;
   beginEditing: () => void;
   isEditing: () => boolean;
   emitLayoutChange: (layout: MarkmapLayout) => void;
+  emitTasksChange: (open: boolean) => void;
   failLayout: boolean;
   fail: string | null;
 };
@@ -160,14 +162,34 @@ const createMarkmapFactory = (): FakeFactory => {
   let snapshotCount = 0;
   let notesEditCount = 0;
   let groupCreateCount = 0;
+  let taskToggleCount = 0;
+  let tasksOpen = false;
   let snapshotContent: string | null = null;
   let editing = false;
   const layoutListeners: ((layout: MarkmapLayout) => void)[] = [];
+  const taskListeners: ((open: boolean) => void)[] = [];
   const view: MarkmapView = {
     get layout() {
       return currentLayout;
     },
+    get tasksOpen() {
+      return tasksOpen;
+    },
     toolbar,
+    toggleTasks: () => {
+      tasksOpen = !tasksOpen;
+      taskToggleCount += 1;
+      taskListeners.forEach((listener) => {
+        listener(tasksOpen);
+      });
+    },
+    onTasksChange: (listener) => {
+      taskListeners.push(listener);
+      return () => {
+        const index = taskListeners.indexOf(listener);
+        if (index >= 0) taskListeners.splice(index, 1);
+      };
+    },
     setLayout: (layout) => {
       if (layout === currentLayout || state.failLayout) return;
       currentLayout = layout;
@@ -236,6 +258,7 @@ markmap:
     snapshots: () => snapshotCount,
     notesEdits: () => notesEditCount,
     groupCreates: () => groupCreateCount,
+    taskToggles: () => taskToggleCount,
     setSnapshotContent: (content) => {
       snapshotContent = content;
     },
@@ -247,6 +270,12 @@ markmap:
       currentLayout = layout;
       layoutListeners.forEach((l) => {
         l(layout);
+      });
+    },
+    emitTasksChange: (open) => {
+      tasksOpen = open;
+      taskListeners.forEach((listener) => {
+        listener(open);
       });
     },
     failLayout: false,
@@ -331,7 +360,9 @@ const createRealEditorFactory = (): RealEditorFactory => {
     editor.focus();
     const view: MarkmapView = {
       layout: 'two-sided',
+      tasksOpen: false,
       toolbar,
+      toggleTasks: () => undefined,
       setLayout: () => undefined,
       setColorScheme: () => undefined,
       addMarker: () => undefined,
@@ -394,7 +425,7 @@ describe('Markmap file editor', () => {
     expect(markmaps.mounts[0]?.editable).toBe(true);
     expect(markmaps.mounts[0]?.svg).toBe(root.querySelector('.mm-markmap-svg'));
     expect(markmaps.mounts[0]?.surface).toBe(root.querySelector('.mm-editor-surface'));
-    expect(root.querySelector('.mm-markmap-toolbar')?.childElementCount).toBe(5);
+    expect(root.querySelector('.mm-markmap-toolbar')?.childElementCount).toBe(6);
     expect(root.querySelector('.mm-error')).toBeNull();
   });
 
@@ -435,6 +466,44 @@ markmap:
     chart.click();
 
     expect(markmaps.layouts).toEqual(['org-chart']);
+    expect(root.querySelector('.mm-marker-menu')).toBeNull();
+    expect(root.querySelector('.mm-notes-menu')).toBeNull();
+    expect(root.querySelector('.mm-group-menu')).toBeNull();
+  });
+
+  test('[R-43] toggles the task panel from the toolbar and reflects pressed state', () => {
+    const { host, markmaps } = mount();
+    host.emitFile(textFile(SOURCE));
+    const button = root.querySelector<HTMLButtonElement>('.mm-tasks-menu button');
+    if (button === null) throw new Error('No tasks button');
+
+    expect(button.getAttribute('aria-label')).toBe('Tasks');
+    expect(button.title).toBe('Tasks');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+
+    button.click();
+
+    expect(markmaps.taskToggles()).toBe(1);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+
+    markmaps.emitTasksChange(false);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+
+    button.click();
+    expect(markmaps.taskToggles()).toBe(2);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('[R-43] keeps the Tasks button and toggles it on a read-only file', () => {
+    const { host, markmaps } = mount();
+    host.emitFile(textFile(SOURCE, true));
+    const button = root.querySelector<HTMLButtonElement>('.mm-tasks-menu button');
+    if (button === null) throw new Error('No tasks button');
+
+    button.click();
+
+    expect(markmaps.taskToggles()).toBe(1);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('.mm-marker-menu')).toBeNull();
     expect(root.querySelector('.mm-notes-menu')).toBeNull();
     expect(root.querySelector('.mm-group-menu')).toBeNull();

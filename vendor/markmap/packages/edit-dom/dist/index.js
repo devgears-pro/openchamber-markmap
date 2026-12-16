@@ -380,6 +380,36 @@ var MarkmapEditor = class {
 	get currentLayout() {
 		return this.layout;
 	}
+	selectNode(nodeId) {
+		const node = this.doc.nodes.get(nodeId);
+		if (!node) return false;
+		if (this.notes && this.commitNotes({ keepOpen: false }) === "error") return false;
+		if (this.editing && this.commitEditing() === "error") return false;
+		this.view.focusNode(nodeId, { animate: false });
+		this.selectionOffset = node.label?.start ?? node.block?.start ?? 0;
+		this.select(nodeId, { reveal: false });
+		return true;
+	}
+	moveTask(nodeId, index) {
+		if (this.notes && this.commitNotes({ keepOpen: false }) === "error") return false;
+		if (this.editing && this.commitEditing() === "error") return false;
+		return this.run({
+			type: "moveTask",
+			node: nodeId,
+			index,
+			random: this.random
+		}) !== null;
+	}
+	setTaskPanelState(open, hideCompleted) {
+		if (this.notes && this.commitNotes({ keepOpen: false }) === "error") return false;
+		if (this.editing && this.commitEditing() === "error") return false;
+		return this.run({
+			type: "setTaskPanel",
+			open,
+			hideCompleted,
+			node: this.selectedId
+		}) !== null;
+	}
 	setLayout(layout) {
 		if (layout !== "tree" && layout !== "two-sided" && layout !== "org-chart") return;
 		if (this.notes) {
