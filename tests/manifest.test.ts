@@ -172,6 +172,22 @@ describe('Orca plugin manifest', () => {
     expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(128);
   });
 
+  test('[R-39] ships the Orca cover', () => {
+    const cover = recordOf(manifest['cover'], 'cover');
+    const path = textOf(cover['path'], 'cover path');
+    const alt = textOf(cover['alt'], 'cover alt');
+    const bytes = readFileSync(resolve(root, path));
+    const width = bytes.readUInt32BE(16);
+    const height = bytes.readUInt32BE(20);
+
+    expect(alt.length).toBeGreaterThan(0);
+    expect(bytes.length).toBeLessThanOrEqual(1024 * 1024);
+    expect([...bytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect(width).toBeGreaterThanOrEqual(800);
+    expect(height).toBeGreaterThanOrEqual(500);
+    expect(width * 10).toBe(height * 16);
+  });
+
   test('[R-39] ships the Orca editor entry', () => {
     const entry = textOf(editor['entry'], 'editor entry');
     expect(() => readFileSync(resolve(root, entry))).not.toThrow();

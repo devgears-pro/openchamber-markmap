@@ -9,6 +9,10 @@
   "license": "MIT",
   "repository": "https://github.com/devgears-pro/openchamber-markmap",
   "homepage": "https://github.com/devgears-pro/openchamber-markmap",
+  "cover": {
+    "path": "assets/orca-cover.png",
+    "alt": "The Markmap editor in Orca showing an Atlas release mind map"
+  },
   "engines": {
     "orca": ">=1.4.248"
   },
