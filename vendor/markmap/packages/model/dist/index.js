@@ -119,6 +119,21 @@ function readTaskPanelState(frontmatter) {
 		hideCompleted: tasks["hideCompleted"] === true
 	};
 }
+function taskPanelStateError(frontmatter) {
+	if (!isRecord$1(frontmatter)) return null;
+	const markmap = frontmatter["markmap"];
+	if (markmap === void 0 || markmap === null) return null;
+	if (!isRecord$1(markmap)) return "markmap must be a mapping";
+	const tasks = markmap["tasks"];
+	if (tasks === void 0 || tasks === null) return null;
+	if (!isRecord$1(tasks)) return "markmap.tasks must be a mapping";
+	for (const key of ["open", "hideCompleted"]) {
+		const value = tasks[key];
+		if (value === void 0) continue;
+		if (typeof value !== "boolean") return `markmap.tasks.${key} must be a boolean`;
+	}
+	return null;
+}
 // src/conventions.ts
 var IDENTITY_COMMENT = /<!--[ \t]*\^([\s\S]*?)-->/g;
 var GRAPH_ANY = /<!--[ \t]*markmap:[ \t]*graph\b/g;
@@ -993,4 +1008,4 @@ function assertDocument(doc) {
 	const issues = validateDocument(doc);
 	if (issues.length) throw new ModelError(issues);
 }
-export { HEADING_MARKER, LIST_MARKER, ModelError, TASK_MARKERS, TASK_WEIGHT_GAP, assertDocument, buildDocument, buildFromTree, contentIndent, contentNodeCount, firstLine, indentColumns, indentWidth, isTaskNode, labelText, lineEnd, lineStart, mintIdentity, newConventionIssues, nodeAtOffset, normalizeNoteText, noteText, notesText, orderedTaskEntries, parseDocument, readConventions, readTaskPanelState, serializeGraphBlock, taskEntries, taskMarkerOf, taskTitleOf, validateConventions, validateDocument };
+export { HEADING_MARKER, LIST_MARKER, ModelError, TASK_MARKERS, TASK_WEIGHT_GAP, assertDocument, buildDocument, buildFromTree, contentIndent, contentNodeCount, firstLine, indentColumns, indentWidth, isTaskNode, labelText, lineEnd, lineStart, mintIdentity, newConventionIssues, nodeAtOffset, normalizeNoteText, noteText, notesText, orderedTaskEntries, parseDocument, readConventions, readTaskPanelState, serializeGraphBlock, taskEntries, taskMarkerOf, taskPanelStateError, taskTitleOf, validateConventions, validateDocument };

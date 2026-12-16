@@ -198,42 +198,9 @@ const MARKMAP_CSS = `
     padding-left: 6px;
     border-left: 1px solid var(--oc-border, #34343c);
   }
-  .mm-task-toolbar-button {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--oc-muted, #8d8d99);
-    cursor: pointer;
-  }
-  .mm-task-toolbar-button:hover {
-    background: var(--oc-hover, rgba(255, 255, 255, 0.06));
-    color: var(--oc-fg, #ececf1);
-  }
   .mm-task-toolbar-button[aria-pressed="true"] {
     background: var(--oc-hover, rgba(255, 255, 255, 0.06));
     color: var(--oc-fg, #ececf1);
-  }
-  .mm-task-toolbar-button:focus-visible {
-    outline: 2px solid var(--oc-focus, #6ea8fe);
-    outline-offset: -2px;
-    color: var(--oc-fg, #ececf1);
-  }
-  .mm-task-toolbar-button svg {
-    display: block;
-    width: 16px;
-    height: 16px;
-  }
-  .mm-task-toolbar-button path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
   .mm-task-panel {
     position: absolute;
@@ -243,6 +210,7 @@ const MARKMAP_CSS = `
     display: flex;
     flex-direction: column;
     width: 300px;
+    max-width: calc(100% - 24px);
     max-height: 55%;
     box-sizing: border-box;
     overflow: hidden;
@@ -278,39 +246,14 @@ const MARKMAP_CSS = `
     font-variant-numeric: tabular-nums;
   }
   .mm-task-hide {
-    display: grid;
-    place-items: center;
     margin-left: auto;
     width: 24px;
     height: 24px;
-    padding: 0;
-    border: 0;
     border-radius: 5px;
-    background: transparent;
-    color: var(--oc-muted, #8d8d99);
-    cursor: pointer;
   }
-  .mm-task-hide:hover,
   .mm-task-hide[aria-pressed="true"] {
     background: var(--oc-hover, rgba(255, 255, 255, 0.06));
     color: var(--oc-fg, #ececf1);
-  }
-  .mm-task-hide:focus-visible {
-    outline: 2px solid var(--oc-focus, #6ea8fe);
-    outline-offset: -2px;
-    color: var(--oc-fg, #ececf1);
-  }
-  .mm-task-hide svg {
-    display: block;
-    width: 16px;
-    height: 16px;
-  }
-  .mm-task-hide path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
   .mm-task-list {
     flex: 1 1 auto;
@@ -383,6 +326,7 @@ const MARKMAP_CSS = `
     color: var(--oc-muted, #8d8d99);
     opacity: 0.55;
     cursor: grab;
+    touch-action: none;
   }
   .mm-task-row:hover .mm-task-grip {
     opacity: 1;

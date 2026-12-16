@@ -1020,9 +1020,10 @@ function validateYaml(yaml) {
 		if (tasks !== void 0 && !isMap(tasks) && !isNullScalar(tasks)) throw new EditError("E_INVALID_COMMAND", "markmap.tasks is not a mapping");
 		if (isMap(tasks)) for (const key of TASK_KEYS) {
 			const value = tasks.get(key, true);
-			if (value === void 0 || isNullScalar(value)) continue;
+			if (value === void 0) continue;
 			if (!isScalar(value)) throw new EditError("E_INVALID_COMMAND", `markmap.tasks.${key} is not a scalar`);
 			if (value.type === "BLOCK_LITERAL" || value.type === "BLOCK_FOLDED") throw new EditError("E_INVALID_COMMAND", `Cannot modify markmap.tasks.${key}`);
+			if (value.value !== true && value.value !== false) throw new EditError("E_INVALID_COMMAND", `markmap.tasks.${key} must be a boolean`);
 		}
 	}
 	return yamlDoc;
@@ -1058,8 +1059,12 @@ function appendBlockMapLines(text, map, lines, newline, indent) {
 	for (const item of map.items) lastEnd = Math.max(lastEnd, yamlRange(item.key)[1], yamlRange(item.value)[1]);
 	return appendLines(text, lineContentEnd(text, lastEnd), lines, indent, newline);
 }
-function insertAfterContainerKey(text, key, lines, newline) {
-	return appendLines(text, lineContentEnd(text, yamlRange(key)[1]), lines, `${keyIndent(text, key)}  `, newline);
+function insertAfterContainerKey(text, pair, lines, newline) {
+	const key = scalarKey(pair);
+	const keyRange = yamlRange(key);
+	const valueRange = yamlRange(pair.value);
+	const base = valueRange[1] > valueRange[0] ? `${text.slice(0, valueRange[0])}${text.slice(valueRange[1])}` : text;
+	return appendLines(base, lineContentEnd(base, keyRange[1]), lines, `${keyIndent(base, key)}  `, newline);
 }
 function flowInsert(text, map, key, valueText) {
 	const range = yamlRange(map);
@@ -1164,7 +1169,7 @@ function setTaskKey(text, key, newline) {
 		return `${text}${newline}${lines.join(newline)}`;
 	}
 	const markmapValue = markmapPair.value;
-	if (isNullScalar(markmapValue)) return insertAfterContainerKey(text, scalarKey(markmapPair), [`tasks:`, `  ${key}: true`], newline);
+	if (isNullScalar(markmapValue)) return insertAfterContainerKey(text, markmapPair, [`tasks:`, `  ${key}: true`], newline);
 	const markmap = markmapValue;
 	const tasksPair = mapPair(markmap, "tasks");
 	if (!tasksPair) {
@@ -1175,7 +1180,7 @@ function setTaskKey(text, key, newline) {
 		return appendBlockMapLines(text, markmap, ["tasks:", `  ${key}: true`], newline, childIndentFromMap(text, markmap));
 	}
 	const tasksValue = tasksPair.value;
-	if (isNullScalar(tasksValue)) return insertAfterContainerKey(text, scalarKey(tasksPair), [`${key}: true`], newline);
+	if (isNullScalar(tasksValue)) return insertAfterContainerKey(text, tasksPair, [`${key}: true`], newline);
 	const tasks = tasksValue;
 	const existing = mapPair(tasks, key);
 	if (existing) {

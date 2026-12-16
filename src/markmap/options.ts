@@ -29,6 +29,14 @@ const layoutNameOf = (layout: ViewOptions['layout']): MarkmapLayout => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const withoutTaskPanel = (value: Record<string, unknown>): Record<string, unknown> => {
+  const result: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (key !== 'tasks') result[key] = item;
+  }
+  return result;
+};
+
 export const optionsFor = (
   colorScheme: MarkmapColorScheme,
   frontmatter: Record<string, unknown>,
@@ -44,7 +52,10 @@ export const optionsFor = (
     theme: softTheme,
     ...(softDefault ? { siblingGap: 14, levelGap: 110 } : {}),
   };
-  const resolved = resolveViewOptions(base, frontmatter['markmap'], {
+  const viewInput = isRecord(frontmatter['markmap'])
+    ? withoutTaskPanel(frontmatter['markmap'])
+    : frontmatter['markmap'];
+  const resolved = resolveViewOptions(base, viewInput, {
     layouts: builtinLayouts,
     themes: builtinThemes,
   });

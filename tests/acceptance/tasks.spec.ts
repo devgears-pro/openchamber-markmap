@@ -85,7 +85,7 @@ test('[R-43] shows a flat task panel with markers, completed rows, filtering, an
 
   await hideButton(page).click();
   await expect(hideButton(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(hideButton(page)).toHaveAttribute('aria-label', 'Show completed');
+  await expect(hideButton(page)).toHaveAttribute('aria-label', 'Hide completed');
   expect(await rowTitles(page)).toEqual([
     'Write validator tests',
     'Design task panel',
@@ -203,6 +203,57 @@ test('[R-44] keeps default order when a task weight is invalid and leaves bytes 
   expect(await snapshotOf(page)).toBe(source);
 });
 
+test('[R-44] rebalances squeezed task weights in one undo step', async ({ page }) => {
+  await page.goto('/dev/?map=tasks');
+  await waitForMap(page);
+  const source =
+    '---\nmarkmap:\n  tasks:\n    open: true\n---\n\n# Root\n\n- ○ A\n- ○ B\n- ○ C\n- ○ X <!-- ^x,1000001 -->\n';
+  await page.evaluate((content) => {
+    window.devReopenFile(content);
+  }, source);
+  await expect(panelOf(page)).toBeVisible();
+  const initial = await snapshotOf(page);
+  const target = await rowOf(page, 'X').boundingBox();
+  if (!target) throw new Error('Missing target row');
+  await dragRow(page, 'C', target.y + 4);
+  expect(await rowTitles(page)).toEqual(['A', 'C', 'X', 'B']);
+  expect(await snapshotOf(page)).toContain('<!-- ^x,1666667 -->');
+  expect(await snapshotOf(page)).toMatch(/- ○ C <!-- \^[A-Za-z0-9]{1,3},1333334 -->/u);
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`);
+  expect(await snapshotOf(page)).toBe(initial);
+  expect(await rowTitles(page)).toEqual(['A', 'X', 'B', 'C']);
+});
+
+test('[R-45] refuses non-boolean panel state in editable and read-only maps', async ({ page }) => {
+  const source =
+    '---\nmarkmap:\n  tasks:\n    open: "yes"\n---\n\n# Root\n\n- ○ First\n- ◐ Second\n';
+  await page.goto('/dev/?map=tasks');
+  await waitForMap(page);
+  await page.evaluate((content) => {
+    window.devReopenFile(content);
+  }, source);
+  await waitForMap(page);
+  const editableBefore = await snapshotOf(page);
+  await tasksButton(page).click();
+  await expect(panelOf(page)).toBeHidden();
+  await expect(page.locator('.mm-notice')).toBeVisible();
+  expect(await snapshotOf(page)).toBe(editableBefore);
+
+  await page.goto('/dev/?map=tasks&readonly=1');
+  await waitForMap(page);
+  await page.evaluate((content) => {
+    window.devReopenFile(content);
+  }, source);
+  await waitForMap(page);
+  const readOnlyBefore = await snapshotOf(page);
+  await tasksButton(page).click();
+  await expect(panelOf(page)).toBeHidden();
+  await expect(tasksButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.mm-notice')).toBeVisible();
+  await expect(page.locator('.mm-notice')).toContainText(/boolean/i);
+  expect(await snapshotOf(page)).toBe(readOnlyBefore);
+});
+
 test('[R-45] persists panel state in frontmatter and restores it through undo, redo, and reopen', async ({
   page,
 }) => {
@@ -251,6 +302,7 @@ test('[R-45] persists panel state in frontmatter and restores it through undo, r
     window.devReopenFile(content);
   }, hidden);
   await waitForMap(page);
+  await expect(page.locator('.mm-notice')).toBeHidden();
   await expect(panelOf(page)).toBeVisible();
   await expect(tasksButton(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(hideButton(page)).toHaveAttribute('aria-pressed', 'true');

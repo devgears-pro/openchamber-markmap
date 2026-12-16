@@ -54,7 +54,7 @@ export const createTaskPanel = (options: TaskPanelOptions): TaskPanelInstance =>
   count.className = 'mm-task-count';
   const hideButton = document.createElement('button');
   hideButton.type = 'button';
-  hideButton.className = 'mm-task-hide';
+  hideButton.className = 'mm-layout-button mm-task-hide';
   hideButton.addEventListener('click', options.onToggleHideCompleted);
   head.append(title, count, hideButton);
 
@@ -90,6 +90,9 @@ export const createTaskPanel = (options: TaskPanelOptions): TaskPanelInstance =>
       current.source.classList.add('mm-task-row-dragging');
     }
     event.preventDefault();
+    const listRect = list.getBoundingClientRect();
+    if (event.clientY < listRect.top + 24) list.scrollTop -= 16;
+    else if (event.clientY > listRect.bottom - 24) list.scrollTop += 16;
     current.targetRow?.classList.remove('mm-task-drop-before', 'mm-task-drop-after');
     current.targetRow = null;
     current.targetIndex = null;
@@ -157,9 +160,13 @@ export const createTaskPanel = (options: TaskPanelOptions): TaskPanelInstance =>
 
   element.addEventListener('click', (event) => {
     event.stopPropagation();
+    suppressClick = false;
   });
   element.addEventListener('pointerdown', (event) => {
     event.stopPropagation();
+  });
+  element.addEventListener('keydown', () => {
+    suppressClick = false;
   });
 
   const update = (
@@ -168,27 +175,32 @@ export const createTaskPanel = (options: TaskPanelOptions): TaskPanelInstance =>
     selectedId: string | null,
   ): void => {
     stopDrag();
+    const active = element.ownerDocument.activeElement;
+    const oldRow = rows.find((row) => row.element === active);
+    const focusedRow = oldRow === undefined ? null : oldRow.nodeId;
     element.hidden = !state.open;
     const completed = entries.filter((entry) => entry.completed).length;
     count.textContent = `${completed}/${entries.length}`;
     hideButton.setAttribute('aria-pressed', String(state.hideCompleted));
-    const hideLabel = state.hideCompleted ? 'Show completed' : 'Hide completed';
-    hideButton.setAttribute('aria-label', hideLabel);
-    hideButton.title = hideLabel;
+    hideButton.setAttribute('aria-label', 'Hide completed');
+    hideButton.title = 'Hide completed';
     hideButton.replaceChildren(createIcon(state.hideCompleted ? 'completedOff' : 'completed'));
 
     const visible = entries
       .map((entry, fullIndex) => ({ entry, fullIndex }))
       .filter((item) => !state.hideCompleted || !item.entry.completed);
     const nextRows: PanelRow[] = [];
-    for (const { entry, fullIndex } of visible) {
+    for (const [visibleIndex, { entry, fullIndex }] of visible.entries()) {
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'mm-task-row';
       row.dataset['nodeId'] = entry.nodeId;
       row.title = `Center node: ${entry.title}`;
       if (entry.completed) row.classList.add('mm-task-row-done');
-      if (entry.nodeId === selectedId) row.classList.add('mm-task-row-selected');
+      if (entry.nodeId === selectedId) {
+        row.classList.add('mm-task-row-selected');
+        row.setAttribute('aria-current', 'true');
+      }
       if (options.editable) {
         const grip = document.createElement('span');
         grip.className = 'mm-task-grip';
@@ -210,6 +222,14 @@ export const createTaskPanel = (options: TaskPanelOptions): TaskPanelInstance =>
             targetRow: null,
           };
         });
+        row.addEventListener('keydown', (event) => {
+          if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+          const neighbor =
+            event.key === 'ArrowUp' ? visible[visibleIndex - 1] : visible[visibleIndex + 1];
+          if (neighbor === undefined) return;
+          event.preventDefault();
+          options.onMove?.(entry.nodeId, neighbor.fullIndex);
+        });
       }
       const stateIcon = document.createElement('span');
       stateIcon.className = 'mm-task-state';
@@ -223,7 +243,6 @@ export const createTaskPanel = (options: TaskPanelOptions): TaskPanelInstance =>
         if (suppressClick) {
           suppressClick = false;
           event.preventDefault();
-          event.stopPropagation();
           return;
         }
         options.onSelect(entry.nodeId);
@@ -234,6 +253,9 @@ export const createTaskPanel = (options: TaskPanelOptions): TaskPanelInstance =>
     list.replaceChildren(...nextRows.map((row) => row.element));
     rows = nextRows;
     empty.classList.toggle('mm-task-empty-hidden', nextRows.length > 0);
+    if (focusedRow !== null) {
+      nextRows.find((row) => row.nodeId === focusedRow)?.element.focus({ preventScroll: true });
+    }
   };
 
   const destroy = (): void => {

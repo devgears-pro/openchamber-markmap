@@ -44,6 +44,7 @@ const mocks = vi.hoisted(() => {
       open: false,
       hideCompleted: false,
     })),
+    taskPanelStateError: vi.fn<(frontmatter?: unknown) => string | null>(() => null),
     validateConventions: vi.fn<(doc?: unknown) => MarkmapModel.Issue[]>(() => []),
     newConventionIssues: vi.fn<(before?: unknown, after?: unknown) => MarkmapModel.Issue[]>(
       () => [],
@@ -97,6 +98,7 @@ vi.mock('@markmap/model', () => ({
   labelText: mocks.labelText,
   orderedTaskEntries: mocks.orderedTaskEntries,
   readTaskPanelState: mocks.readTaskPanelState,
+  taskPanelStateError: mocks.taskPanelStateError,
   validateConventions: mocks.validateConventions,
   newConventionIssues: mocks.newConventionIssues,
 }));
@@ -377,6 +379,7 @@ const setup = (): Setup => {
   });
   mocks.orderedTaskEntries.mockReturnValue([]);
   mocks.readTaskPanelState.mockImplementation(realReadTaskPanelState);
+  mocks.taskPanelStateError.mockReturnValue(null);
   mocks.resolveViewOptions.mockReturnValue(resolved);
   mocks.create.mockReturnValue(markmap);
   mocks.createToolbar.mockReturnValue(toolbar);
@@ -433,6 +436,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.editorOptions.length = 0;
   mocks.editorFailTaskPanel.value = false;
+  mocks.taskPanelStateError.mockReturnValue(null);
   mocks.editorSelected.value = 'root';
   mocks.editorEditing.value = false;
   mocks.editorEditingNotes.value = false;
@@ -1607,6 +1611,32 @@ describe('task panel adapter', () => {
     expect(taskRowIds(surface)).toEqual(['a', 'b', 'c']);
     expect(mocks.editorSetTaskPanel).not.toHaveBeenCalled();
     expect(onSource).not.toHaveBeenCalled();
+  });
+
+  test('[R-45] reports invalid panel state on open and refuses editable and read-only toggles', () => {
+    const message = 'markmap.tasks.open must be a boolean';
+    const editable = mount({}, () => {
+      mocks.taskPanelStateError.mockReturnValue(message);
+    });
+    if (!editable.result.ok) throw new Error(editable.result.message);
+    expect(editable.onError).toHaveBeenCalledWith(message);
+    expect(editable.onError).toHaveBeenCalledTimes(1);
+    editable.result.view.toggleTasks();
+    expect(mocks.editorSetTaskPanel).not.toHaveBeenCalled();
+    expect(editable.result.view.tasksOpen).toBe(false);
+    expect(panelOf(editable.surface).hidden).toBe(true);
+    expect(editable.onError).toHaveBeenCalledTimes(2);
+
+    const readOnly = mount({ editable: false }, () => {
+      mocks.taskPanelStateError.mockReturnValue(message);
+    });
+    if (!readOnly.result.ok) throw new Error(readOnly.result.message);
+    expect(readOnly.onError).toHaveBeenCalledWith(message);
+    readOnly.result.view.toggleTasks();
+    expect(readOnly.result.view.tasksOpen).toBe(false);
+    expect(panelOf(readOnly.surface).hidden).toBe(true);
+    expect(readOnly.onError).toHaveBeenCalledTimes(2);
+    expect(mocks.editorSetTaskPanel).not.toHaveBeenCalled();
   });
 
   test('[R-45] refreshes rows and visibility when the editor source changes', () => {

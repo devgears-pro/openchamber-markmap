@@ -5,6 +5,7 @@ import {
   orderedTaskEntries,
   parseDocument,
   readTaskPanelState,
+  taskPanelStateError,
   validateConventions,
   type Issue,
   type TaskPanelState,
@@ -107,6 +108,8 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
     const parsed = parseDocument(source);
     const resolved = optionsFor(mount.colorScheme, parsed.frontmatter);
     for (const warning of resolved.warnings) mount.onError(warning);
+    const panelError = taskPanelStateError(parsed.frontmatter);
+    if (panelError !== null) mount.onError(panelError);
     const initialIssues = validateConventions(parsed.document);
     if (initialIssues.length > 0) mount.onDiagnostics?.(initialIssues);
     markmap = Markmap.create(mount.svg, parsed.tree, {
@@ -119,6 +122,7 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
     const layoutListeners = new Set<(layout: MarkmapLayout) => void>();
     const taskListeners = new Set<(open: boolean) => void>();
     let currentDoc = parsed.document;
+    let currentFrontmatter = parsed.frontmatter;
     let panelState = readTaskPanelState(parsed.frontmatter);
     let panelSelected: string | null = null;
     const applyLayout = (nextLayout: MarkmapLayout): void => {
@@ -233,6 +237,7 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
           if (nextIssues.length > 0) mount.onDiagnostics?.(nextIssues);
           currentDoc = change.document;
           const parsedDoc = parseDocument(change.source);
+          currentFrontmatter = parsedDoc.frontmatter;
           const nextResolved = optionsFor(mount.colorScheme, parsedDoc.frontmatter);
           applyLayout(nextResolved.layout);
           applyPanelState(readTaskPanelState(parsedDoc.frontmatter));
@@ -339,6 +344,11 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
     }
 
     function changePanelState(open: boolean, hideCompleted: boolean): void {
+      const panelIssue = taskPanelStateError(currentFrontmatter);
+      if (panelIssue !== null) {
+        mount.onError(panelIssue);
+        return;
+      }
       if (editor === null) {
         applyPanelState({ open, hideCompleted });
         return;

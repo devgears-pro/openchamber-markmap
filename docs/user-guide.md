@@ -110,6 +110,7 @@ A saved group boundary and a temporary sibling selection are separate controls. 
 | Select or clear a sibling                   | Cmd/Ctrl-click                 |
 | Select a sibling range                      | Shift-click                    |
 | Move a branch or selected siblings          | Drag a node                    |
+| Reorder a focused task row in the panel     | Alt+Up or Alt+Down             |
 | Move selected siblings                      | Cmd/Ctrl+Shift+Up or Down      |
 | Make a node a child of its previous sibling | Cmd/Ctrl+Shift+Left            |
 | Move a node after its parent                | Cmd/Ctrl+Shift+Right           |

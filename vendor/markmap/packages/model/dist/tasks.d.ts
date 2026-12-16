@@ -21,3 +21,4 @@ export declare function isTaskNode(doc: Document, node: EditNode): boolean;
 export declare function taskEntries(doc: Document): TaskEntry[];
 export declare function orderedTaskEntries(doc: Document): TaskEntry[];
 export declare function readTaskPanelState(frontmatter: unknown): TaskPanelState;
+export declare function taskPanelStateError(frontmatter: unknown): string | null;

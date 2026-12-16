@@ -117,7 +117,9 @@ describe('task panel', () => {
     expect(stateIcon?.textContent.trim()).toBe('');
     expect(done.querySelector('.mm-task-grip')).not.toBeNull();
     expect(rowOf(panel, 'c').classList.contains('mm-task-row-selected')).toBe(true);
+    expect(rowOf(panel, 'c').getAttribute('aria-current')).toBe('true');
     expect(rowOf(panel, 'a').classList.contains('mm-task-row-selected')).toBe(false);
+    expect(rowOf(panel, 'a').getAttribute('aria-current')).toBeNull();
     expect(rowOf(panel, 'a').title).toBe('Center node: Design task panel');
 
     rowOf(panel, 'a').click();
@@ -134,8 +136,8 @@ describe('task panel', () => {
     if (!(hide instanceof HTMLButtonElement)) throw new Error('No hide button');
     const shownIcon = hide.querySelector('path')?.getAttribute('d');
     expect(hide.getAttribute('aria-pressed')).toBe('true');
-    expect(hide.getAttribute('aria-label')).toBe('Show completed');
-    expect(hide.title).toBe('Show completed');
+    expect(hide.getAttribute('aria-label')).toBe('Hide completed');
+    expect(hide.title).toBe('Hide completed');
     hide.click();
     expect(onToggleHideCompleted).toHaveBeenCalledOnce();
 
@@ -364,6 +366,108 @@ describe('task panel', () => {
     pointer(window, 'pointerup', { pointerId: 1, clientX: 10, clientY: 55 });
     expect(rowOf(panel, 'b').classList.contains('mm-task-drop-after')).toBe(false);
     expect(onSelect).not.toHaveBeenCalled();
+    const keys = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    rowOf(panel, 'a').dispatchEvent(keys);
+    expect(keys.defaultPrevented).toBe(true);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test('[R-44] reorders tasks with Alt+Arrow keys and skips edge or unrelated keys', () => {
+    const { panel, onMove } = mount();
+    panel.update(ENTRIES, state({ hideCompleted: true }), null);
+    const a = rowOf(panel, 'a');
+    const c = rowOf(panel, 'c');
+    const altDown = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    a.dispatchEvent(altDown);
+    expect(altDown.defaultPrevented).toBe(true);
+    expect(onMove).toHaveBeenLastCalledWith('a', 2);
+    const altUp = new KeyboardEvent('keydown', {
+      key: 'ArrowUp',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    c.dispatchEvent(altUp);
+    expect(altUp.defaultPrevented).toBe(true);
+    expect(onMove).toHaveBeenLastCalledWith('c', 0);
+
+    const plainArrow = new KeyboardEvent('keydown', {
+      key: 'ArrowUp',
+      bubbles: true,
+      cancelable: true,
+    });
+    a.dispatchEvent(plainArrow);
+    expect(plainArrow.defaultPrevented).toBe(false);
+    const altEnter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    a.dispatchEvent(altEnter);
+    expect(altEnter.defaultPrevented).toBe(false);
+    const firstUp = new KeyboardEvent('keydown', {
+      key: 'ArrowUp',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    a.dispatchEvent(firstUp);
+    expect(firstUp.defaultPrevented).toBe(false);
+    const lastDown = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    c.dispatchEvent(lastDown);
+    expect(lastDown.defaultPrevented).toBe(false);
+    expect(onMove).toHaveBeenCalledTimes(2);
+  });
+
+  test('[R-44] auto-scrolls the list near the top and bottom edges during a drag', () => {
+    const { panel } = mount();
+    panel.update(ENTRIES, state(), null);
+    layoutRows(panel);
+    const list = panel.element.querySelector('.mm-task-list');
+    if (!(list instanceof HTMLElement)) throw new Error('No task list');
+    list.getBoundingClientRect = () => new DOMRect(0, 0, 300, 180);
+    list.scrollTop = 30;
+    pointer(rowOf(panel, 'a'), 'pointerdown', {
+      pointerId: 1,
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    pointer(window, 'pointermove', { pointerId: 1, clientX: 10, clientY: 5 });
+    expect(list.scrollTop).toBe(14);
+    pointer(window, 'pointermove', { pointerId: 1, clientX: 10, clientY: 170 });
+    expect(list.scrollTop).toBe(30);
+    pointer(window, 'pointermove', { pointerId: 1, clientX: 10, clientY: 90 });
+    expect(list.scrollTop).toBe(30);
+    pointer(window, 'pointerup', { pointerId: 1, clientX: 10, clientY: 90 });
+  });
+
+  test('[R-43] restores focus to the re-rendered row and drops focus when it disappears', () => {
+    const { panel } = mount(false);
+    panel.update(ENTRIES, state(), null);
+    const focused = rowOf(panel, 'b');
+    focused.focus();
+    expect(document.activeElement).toBe(focused);
+    panel.update(ENTRIES, state(), 'b');
+    expect(document.activeElement).toBe(rowOf(panel, 'b'));
+    panel.update([entry('a', '○', 'Design task panel', 1)], state(), 'b');
+    expect(document.activeElement).not.toBe(rowOf(panel, 'a'));
   });
 
   test('[R-45] removes listeners and detaches the panel on destroy', () => {

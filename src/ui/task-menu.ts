@@ -11,7 +11,7 @@ export const createTaskMenu = (onToggle: () => void): TaskMenu => {
   menu.setAttribute('aria-label', 'Tasks');
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'mm-task-toolbar-button';
+  button.className = 'mm-layout-button mm-task-toolbar-button';
   button.setAttribute('aria-label', 'Tasks');
   button.title = 'Tasks';
   button.append(createIcon('tasks'));
