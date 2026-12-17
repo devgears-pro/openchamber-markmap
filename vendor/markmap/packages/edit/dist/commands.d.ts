@@ -80,6 +80,16 @@ export type Command = {
     type: 'setLayout';
     layout: string;
     node?: string | null;
+} | {
+    type: 'moveTask';
+    node: string;
+    index: number;
+    random?: RandomSource;
+} | {
+    type: 'setTaskPanel';
+    open: boolean;
+    hideCompleted: boolean;
+    node?: string | null;
 };
 export interface EditResult {
     document: Document;

@@ -1,5 +1,5 @@
-import { HEADING_MARKER, LIST_MARKER, contentIndent, contentNodeCount, firstLine, labelText, lineEnd, lineStart, mintIdentity, newConventionIssues, nodeAtOffset, normalizeNoteText, noteText, notesText, parseDocument, serializeGraphBlock, validateDocument } from "@markmap/model";
-import { isAlias, isMap, isScalar, parseDocument as parseDocument$1 } from "yaml";
+import { HEADING_MARKER, LIST_MARKER, TASK_WEIGHT_GAP, contentIndent, contentNodeCount, firstLine, isTaskNode, labelText, lineEnd, lineStart, mintIdentity, newConventionIssues, nodeAtOffset, normalizeNoteText, noteText, notesText, orderedTaskEntries, parseDocument, readTaskPanelState, serializeGraphBlock, taskEntries, validateDocument } from "@markmap/model";
+import { isAlias, isMap, isScalar, parseDocument as parseDocument$1, visit } from "yaml";
 // src/errors.ts
 var EditError = class extends Error {
 	code;
@@ -103,7 +103,39 @@ function copyBlock(doc, nodeId, options) {
 	return result;
 }
 function copyStandalone(doc, slice, ending) {
-	const text = slice.start === slice.end ? "" : doc.source.slice(slice.start, slice.end);
+	const raw = slice.start === slice.end ? "" : doc.source.slice(slice.start, slice.end);
+	const referenced = /* @__PURE__ */ new Set();
+	for (const edge of doc.graph.edges) {
+		referenced.add(edge.from);
+		referenced.add(edge.to);
+	}
+	for (const group of doc.graph.groups) for (const root of group.roots) referenced.add(root);
+	const splices = [];
+	for (const id of doc.order) {
+		const identity = doc.nodes.get(id)?.identity;
+		if (!identity || identity.range === null) continue;
+		const from = identity.range.start - slice.start;
+		const to = identity.range.end - slice.start;
+		if (referenced.has(identity.id)) splices.push({
+			from,
+			to,
+			insert: `<!-- ^${identity.id} -->`
+		});
+		else {
+			let start = from;
+			while (start > 0) {
+				const char = raw[start - 1];
+				if (char !== " " && char !== "	") break;
+				start -= 1;
+			}
+			splices.push({
+				from: start,
+				to,
+				insert: ""
+			});
+		}
+	}
+	const text = applySplices(raw, splices).text;
 	let result = slice.prefix ? text ? `${slice.prefix}${ending}${ending}${text}` : slice.prefix : text;
 	const graph = doc.graph.block;
 	if (graph === null) return result;
@@ -159,8 +191,24 @@ function readPastedGraph(doc, raw, ending, random) {
 	const block = parsed.document.graph.block;
 	if (block === null) {
 		if (parsed.document.conventionIssues.some((issue) => issue.code === "E_IDENTITY")) throw new EditError("E_SHAPE", "The pasted text has an identity without graph metadata");
+		const splices = [];
+		for (const id of parsed.document.order) {
+			const identity = parsed.document.nodes.get(id).identity;
+			if (!identity || identity.range === null) continue;
+			let from = identity.range.start;
+			while (from > 0) {
+				const char = raw[from - 1];
+				if (char !== " " && char !== "	") break;
+				from -= 1;
+			}
+			splices.push({
+				from,
+				to: identity.range.end,
+				insert: ""
+			});
+		}
 		return {
-			body: raw,
+			body: applySplices(raw, splices).text,
 			edges: [],
 			groups: []
 		};
@@ -189,13 +237,32 @@ function readPastedGraph(doc, raw, ending, random) {
 	}];
 	for (const id of parsed.document.order) {
 		const identity = parsed.document.nodes.get(id)?.identity;
-		const mapped = identity ? mapping.get(identity.id) : void 0;
-		if (!identity || identity.range === null || mapped === void 0) continue;
-		splices.push({
+		if (!identity || identity.range === null) continue;
+		const mapped = mapping.get(identity.id);
+		if (mapped !== void 0) splices.push({
 			from: identity.range.start,
 			to: identity.range.end,
 			insert: `<!-- ^${mapped} -->`
 		});
+		else if (refs.has(identity.id)) {
+			if (identity.weight !== null) splices.push({
+				from: identity.range.start,
+				to: identity.range.end,
+				insert: `<!-- ^${identity.id} -->`
+			});
+		} else {
+			let from = identity.range.start;
+			while (from > 0) {
+				const char = raw[from - 1];
+				if (char !== " " && char !== "	") break;
+				from -= 1;
+			}
+			splices.push({
+				from,
+				to: identity.range.end,
+				insert: ""
+			});
+		}
 	}
 	const body = applySplices(raw, splices).text;
 	const ref = (value) => mapping.get(value) ?? value;
@@ -305,7 +372,7 @@ function removeGraphNodes(doc, removed) {
 	for (const id of doc.order) {
 		if (removed.has(id)) continue;
 		const identity = doc.nodes.get(id)?.identity;
-		if (!identity || identity.range === null) continue;
+		if (!identity || identity.range === null || identity.weight !== null) continue;
 		if (!referenced.has(identity.id)) drop.push({
 			nodeId: id,
 			range: identity.range
@@ -415,7 +482,7 @@ var VALID_LAYOUTS = /* @__PURE__ */ new Set([
 	"two-sided",
 	"org-chart"
 ]);
-function noopVerify() {}
+function noopVerify$1() {}
 function isRecord(value) {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -494,7 +561,7 @@ function planSetLayout(doc, layout, nodeId) {
 	if (!VALID_LAYOUTS.has(layout)) return {
 		edits: [],
 		selection,
-		verify: noopVerify
+		verify: noopVerify$1
 	};
 	if (doc.frontmatterRange !== null) {
 		const raw = doc.source.slice(doc.frontmatterRange.start, doc.frontmatterRange.end);
@@ -520,7 +587,7 @@ function planSetLayout(doc, layout, nodeId) {
 				if (String(layoutNode.value ?? "") === layout) return {
 					edits: [],
 					selection,
-					verify: noopVerify
+					verify: noopVerify$1
 				};
 				const range = layoutNode.range ?? [0, 0];
 				const absFrom = doc.frontmatterRange.start + openLen + range[0];
@@ -539,7 +606,7 @@ function planSetLayout(doc, layout, nodeId) {
 			if (layout === "two-sided") return {
 				edits: [],
 				selection,
-				verify: noopVerify
+				verify: noopVerify$1
 			};
 			if (isMap(markmapNode) && markmapNode.items.length > 0) {
 				const firstKey = markmapNode.items[0].key;
@@ -599,7 +666,7 @@ function planSetLayout(doc, layout, nodeId) {
 		if (layout === "two-sided") return {
 			edits: [],
 			selection,
-			verify: noopVerify
+			verify: noopVerify$1
 		};
 		if (yamlDoc.contents && isMap(yamlDoc.contents) && yamlDoc.contents.flow) {
 			if (yamlDoc.contents.items.length > 0) {
@@ -633,7 +700,7 @@ function planSetLayout(doc, layout, nodeId) {
 	if (layout === "two-sided") return {
 		edits: [],
 		selection,
-		verify: noopVerify
+		verify: noopVerify$1
 	};
 	const newline = doc.source.includes("\r\n") ? "\r\n" : "\n";
 	const start = doc.source.startsWith("﻿") ? 1 : 0;
@@ -918,6 +985,498 @@ function reindentList(text, delta, ending) {
 		return line;
 	}).join(ending);
 }
+// src/tasks.ts
+var MAX_WEIGHT = Number.MAX_SAFE_INTEGER;
+var TASK_KEYS = ["open", "hideCompleted"];
+function noopVerify() {}
+function yamlRange(node) {
+	const range = node.range;
+	return [range[0], range[1]];
+}
+function isNullScalar(node) {
+	return isScalar(node) && node.value === null;
+}
+function mapPair(map, key) {
+	return map.items.find((item) => isScalar(item.key) && item.key.value === key);
+}
+function validateYaml(yaml) {
+	const yamlDoc = parseDocument$1(yaml);
+	if (yamlDoc.errors.length > 0) throw new EditError("E_INVALID_COMMAND", "Frontmatter contains YAML errors");
+	let unsupported = false;
+	visit(yamlDoc, { Node(_key, node) {
+		if (isAlias(node) || node.anchor !== void 0 || node.tag !== void 0) {
+			unsupported = true;
+			return visit.BREAK;
+		}
+	} });
+	if (unsupported) throw new EditError("E_INVALID_COMMAND", "Cannot modify task panel through YAML aliases, anchors or tags");
+	const root = yamlDoc.contents;
+	if (root !== null && !isMap(root)) throw new EditError("E_INVALID_COMMAND", "Top-level frontmatter must be a mapping");
+	if (root === null) return yamlDoc;
+	const markmap = root.get("markmap", true);
+	if (markmap !== void 0 && !isMap(markmap) && !isNullScalar(markmap)) throw new EditError("E_INVALID_COMMAND", "markmap is not a mapping");
+	if (isMap(markmap)) {
+		const tasks = markmap.get("tasks", true);
+		if (tasks !== void 0 && !isMap(tasks) && !isNullScalar(tasks)) throw new EditError("E_INVALID_COMMAND", "markmap.tasks is not a mapping");
+		if (isMap(tasks)) for (const key of TASK_KEYS) {
+			const value = tasks.get(key, true);
+			if (value === void 0) continue;
+			if (!isScalar(value)) throw new EditError("E_INVALID_COMMAND", `markmap.tasks.${key} is not a scalar`);
+			if (value.type === "BLOCK_LITERAL" || value.type === "BLOCK_FOLDED") throw new EditError("E_INVALID_COMMAND", `Cannot modify markmap.tasks.${key}`);
+			if (value.value !== true && value.value !== false) throw new EditError("E_INVALID_COMMAND", `markmap.tasks.${key} must be a boolean`);
+		}
+	}
+	return yamlDoc;
+}
+function lineStartAt(text, offset) {
+	const index = text.lastIndexOf("\n", offset - 1);
+	return index === -1 ? 0 : index + 1;
+}
+function lineEndAt(text, offset) {
+	const index = text.indexOf("\n", offset);
+	return index === -1 ? text.length : index;
+}
+function lineContentEnd(text, offset) {
+	return offset + text.slice(offset).split(/[\r\n]/u, 1)[0].length;
+}
+function lineEndIncludingNewline(text, offset) {
+	const end = lineEndAt(text, offset);
+	return end < text.length ? end + 1 : end;
+}
+function keyIndent(text, key) {
+	const start = yamlRange(key)[0];
+	return text.slice(lineStartAt(text, start), start);
+}
+function childIndentFromMap(text, map) {
+	return keyIndent(text, scalarKey(map.items[0]));
+}
+function appendLines(text, position, lines, indent, newline) {
+	const body = lines.map((line) => `${indent}${line}`).join(newline);
+	return `${text.slice(0, position)}${newline}${body}${text.slice(position)}`;
+}
+function appendBlockMapLines(text, map, lines, newline, indent) {
+	let lastEnd = 0;
+	for (const item of map.items) lastEnd = Math.max(lastEnd, yamlRange(item.key)[1], yamlRange(item.value)[1]);
+	return appendLines(text, lineContentEnd(text, lastEnd), lines, indent, newline);
+}
+function insertAfterContainerKey(text, pair, lines, newline) {
+	const key = scalarKey(pair);
+	const keyRange = yamlRange(key);
+	const valueRange = yamlRange(pair.value);
+	const base = valueRange[1] > valueRange[0] ? `${text.slice(0, valueRange[0]).replace(/[ \t]+$/u, "")}${text.slice(valueRange[1])}` : text;
+	return appendLines(base, lineContentEnd(base, keyRange[1]), lines, `${keyIndent(base, key)}  `, newline);
+}
+function flowInsert(text, map, key, valueText) {
+	const range = yamlRange(map);
+	if (map.items.length === 0) {
+		const close = text.indexOf("}", range[0]);
+		return `${text.slice(0, range[0] + 1)} ${key}: ${valueText} ${text.slice(close)}`;
+	}
+	let lastEnd = range[0];
+	for (const item of map.items) lastEnd = Math.max(lastEnd, yamlRange(item.key)[1], yamlRange(item.value)[1]);
+	return `${text.slice(0, lastEnd)}, ${key}: ${valueText}${text.slice(lastEnd)}`;
+}
+function blockRemovePair(text, pair) {
+	const start = lineStartAt(text, yamlRange(scalarKey(pair))[0]);
+	const valueRange = yamlRange(pair.value);
+	const end = lineEndIncludingNewline(text, Math.max(valueRange[0], valueRange[1] - 1));
+	let removeStart = start;
+	if (end >= text.length) {
+		if (start >= 2 && text[start - 2] === "\r" && text[start - 1] === "\n") removeStart = start - 2;
+		else if (start > 0 && text[start - 1] === "\n") removeStart = start - 1;
+	}
+	return `${text.slice(0, removeStart)}${text.slice(end)}`;
+}
+function flowRemovePair(text, map, pair) {
+	const index = map.items.indexOf(pair);
+	const keyRange = yamlRange(scalarKey(pair));
+	const valueEnd = yamlRange(pair.value)[1];
+	const previous = map.items[index - 1];
+	if (previous) return `${text.slice(0, yamlRange(previous.value)[1])}${text.slice(valueEnd)}`;
+	const next = map.items[index + 1];
+	if (next) return `${text.slice(0, keyRange[0])}${text.slice(yamlRange(next.key)[0])}`;
+	return `${text.slice(0, keyRange[0])}${text.slice(valueEnd)}`;
+}
+function removePairFromMap(text, parent, pair) {
+	if (parent.flow) return flowRemovePair(text, parent, pair);
+	return blockRemovePair(text, pair);
+}
+function taskKeyLines(target) {
+	const lines = [];
+	for (const key of TASK_KEYS) if (target[key]) lines.push(`${key}: true`);
+	return lines;
+}
+function flowTasksValue(target) {
+	return `{ ${TASK_KEYS.flatMap((key) => target[key] ? [`${key}: true`] : []).join(", ")} }`;
+}
+function scalarKey(pair) {
+	return pair.key;
+}
+function removeTaskKey(text, key) {
+	const { contents } = validateYaml(text);
+	if (!isMap(contents)) return text;
+	const markmap = contents.get("markmap", true);
+	if (!isMap(markmap)) return text;
+	const tasks = markmap.get("tasks", true);
+	if (!isMap(tasks)) return text;
+	const pair = mapPair(tasks, key);
+	if (!pair) return text;
+	return removePairFromMap(text, tasks, pair);
+}
+function isEmptyContainer(value) {
+	return isNullScalar(value) || isMap(value) && value.items.length === 0;
+}
+function pruneEmptyContainers(text) {
+	let current = text;
+	for (;;) {
+		const { contents } = validateYaml(current);
+		if (!isMap(contents)) return current;
+		const markmapPair = mapPair(contents, "markmap");
+		if (!markmapPair) return current;
+		const markmapValue = markmapPair.value;
+		if (isNullScalar(markmapValue)) {
+			current = removePairFromMap(current, contents, markmapPair);
+			continue;
+		}
+		const markmap = markmapValue;
+		const tasksPair = mapPair(markmap, "tasks");
+		if (tasksPair && isEmptyContainer(tasksPair.value)) {
+			current = removePairFromMap(current, markmap, tasksPair);
+			continue;
+		}
+		if (isEmptyContainer(markmap)) {
+			current = removePairFromMap(current, contents, markmapPair);
+			continue;
+		}
+		return current;
+	}
+}
+function setTaskKey(text, key, newline) {
+	const { contents: root } = validateYaml(text);
+	const lines = [
+		"markmap:",
+		"  tasks:",
+		`    ${key}: true`
+	];
+	if (root === null) {
+		if (text.trim() === "") return lines.join(newline);
+		return `${text}${newline}${lines.join(newline)}`;
+	}
+	const rootMap = root;
+	const markmapPair = mapPair(rootMap, "markmap");
+	if (!markmapPair) {
+		if (rootMap.flow) return flowInsert(text, rootMap, "markmap", `{ tasks: ${flowTasksValue({
+			open: key === "open",
+			hideCompleted: key === "hideCompleted"
+		})} }`);
+		return `${text}${newline}${lines.join(newline)}`;
+	}
+	const markmapValue = markmapPair.value;
+	if (isNullScalar(markmapValue)) return insertAfterContainerKey(text, markmapPair, [`tasks:`, `  ${key}: true`], newline);
+	const markmap = markmapValue;
+	const tasksPair = mapPair(markmap, "tasks");
+	if (!tasksPair) {
+		if (markmap.flow) return flowInsert(text, markmap, "tasks", flowTasksValue({
+			open: key === "open",
+			hideCompleted: key === "hideCompleted"
+		}));
+		return appendBlockMapLines(text, markmap, ["tasks:", `  ${key}: true`], newline, childIndentFromMap(text, markmap));
+	}
+	const tasksValue = tasksPair.value;
+	if (isNullScalar(tasksValue)) return insertAfterContainerKey(text, tasksPair, [`${key}: true`], newline);
+	const tasks = tasksValue;
+	const existing = mapPair(tasks, key);
+	if (existing) {
+		const range = yamlRange(existing.value);
+		return `${text.slice(0, range[0])}true${text.slice(range[1])}`;
+	}
+	if (tasks.flow) return flowInsert(text, tasks, key, "true");
+	return appendBlockMapLines(text, tasks, [`${key}: true`], newline, childIndentFromMap(text, tasks));
+}
+function splitFrontmatter(raw) {
+	const match = /^(---[ \t]*\r?\n)([\s\S]*?)((?:\r?\n)?---[ \t]*)$/u.exec(raw);
+	return {
+		prefix: String(match[1]),
+		yaml: String(match[2]),
+		suffix: String(match[3])
+	};
+}
+function buildTaskPanelSource(doc, target) {
+	const source = doc.source;
+	const bomLen = source.startsWith("﻿") ? 1 : 0;
+	const newline = lineEnding(source);
+	if (doc.frontmatterRange === null) {
+		if (!target.open && !target.hideCompleted) return source;
+		const block = `---${newline}${[
+			"markmap:",
+			"  tasks:",
+			...taskKeyLines(target).map((line) => `    ${line}`)
+		].join(newline)}${newline}---${newline}`;
+		const rest = source.slice(bomLen);
+		if (rest.length === 0 || rest.startsWith("\n") || rest.startsWith("\r\n")) return `${source.slice(0, bomLen)}${block}${rest}`;
+		return `${source.slice(0, bomLen)}${block}${newline}${rest}`;
+	}
+	const start = doc.frontmatterRange.start;
+	const end = doc.frontmatterRange.end;
+	const parts = splitFrontmatter(source.slice(start, end));
+	const originalState = readTaskPanelState(parseDocument$1(parts.yaml).toJSON());
+	if (originalState.open === target.open && originalState.hideCompleted === target.hideCompleted) return source;
+	let yaml = parts.yaml;
+	for (const key of TASK_KEYS) if (target[key]) {
+		if (!readTaskPanelState(parseDocument$1(yaml).toJSON())[key]) yaml = setTaskKey(yaml, key, newline);
+	} else yaml = removeTaskKey(yaml, key);
+	yaml = pruneEmptyContainers(yaml);
+	if (yaml.trim() === "") {
+		let removeEnd = end;
+		if (source.startsWith("\r\n", removeEnd)) removeEnd += 2;
+		else if (source[removeEnd] === "\n") removeEnd += 1;
+		if (source.startsWith("\r\n", removeEnd)) removeEnd += 2;
+		else if (source[removeEnd] === "\n") removeEnd += 1;
+		return `${source.slice(0, start)}${source.slice(removeEnd)}`;
+	}
+	const suffixStartsNewline = parts.suffix.startsWith("\n") || parts.suffix.startsWith("\r");
+	const newRaw = yaml !== "" && !suffixStartsNewline ? `${parts.prefix}${yaml}${newline}${parts.suffix}` : `${parts.prefix}${yaml}${parts.suffix}`;
+	validateYaml(yaml);
+	return `${source.slice(0, start)}${newRaw}${source.slice(end)}`;
+}
+function singleSplice(source, next) {
+	if (source === next) return [];
+	let prefix = 0;
+	const limit = Math.min(source.length, next.length);
+	while (prefix < limit && source[prefix] === next[prefix]) prefix += 1;
+	let suffix = 0;
+	while (suffix < source.length - prefix && suffix < next.length - prefix && source[source.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix += 1;
+	return [{
+		from: prefix,
+		to: source.length - suffix,
+		insert: next.slice(prefix, next.length - suffix)
+	}];
+}
+function planSetTaskPanel(doc, state, nodeId) {
+	const selection = {
+		kind: "source",
+		offset: (nodeId ? doc.nodes.get(nodeId) : void 0)?.label?.start ?? doc.rootPolicy.bodyStart
+	};
+	if (doc.frontmatterRange !== null) validateYaml(splitFrontmatter(doc.source.slice(doc.frontmatterRange.start, doc.frontmatterRange.end)).yaml);
+	const next = buildTaskPanelSource(doc, state);
+	const edits = singleSplice(doc.source, next);
+	const verify = (candidate) => {
+		const parsed = parseDocument(candidate.source);
+		const nextState = readTaskPanelState(parsed.frontmatter);
+		if (nextState.open !== state.open || nextState.hideCompleted !== state.hideCompleted) throw new EditError("E_INVALID_COMMAND", "Task panel state did not resolve");
+	};
+	if (edits.length === 0) return {
+		edits,
+		selection,
+		verify: noopVerify
+	};
+	verify(parseDocument(next).document);
+	return {
+		edits,
+		selection,
+		verify: (candidate) => verify(candidate)
+	};
+}
+function referencedIdentitySet(doc) {
+	const referenced = /* @__PURE__ */ new Set();
+	for (const edge of doc.graph.edges) {
+		referenced.add(edge.from);
+		referenced.add(edge.to);
+	}
+	for (const group of doc.graph.groups) for (const root of group.roots) referenced.add(root);
+	return referenced;
+}
+function sortedTaskIds(doc, weights) {
+	return taskEntries(doc).map((entry, index) => ({
+		id: entry.nodeId,
+		weight: Number(weights.get(entry.nodeId)),
+		index
+	})).toSorted((left, right) => left.weight - right.weight || left.index - right.index).map((item) => item.id);
+}
+function taskLineMarkerRange(source, node) {
+	const anchor = node.label.start;
+	const start = lineStartAt(source, anchor);
+	const end = lineContentEnd(source, anchor);
+	const line = source.slice(start, end);
+	const match = /(<!--[ \t]*\^[\s\S]*?-->)[ \t]*$/u.exec(line);
+	if (!match) return null;
+	const marker = match[0].trimEnd();
+	return {
+		start: start + match.index,
+		end: start + match.index + marker.length
+	};
+}
+function markerRemoval(source, range) {
+	let from = range.start;
+	while (from > 0) {
+		const char = source[from - 1];
+		if (char !== " " && char !== "	") break;
+		from -= 1;
+	}
+	return {
+		from,
+		to: range.end,
+		insert: ""
+	};
+}
+function planMarkerEdit(doc, node, desiredWeight, referenced, random, taken) {
+	const identity = node.identity;
+	if (desiredWeight !== null) {
+		if (identity?.range) return {
+			from: identity.range.start,
+			to: identity.range.end,
+			insert: `<!-- ^${identity.id},${desiredWeight} -->`
+		};
+		const minted = mintIdentity(taken, random);
+		if (minted === null) throw new EditError("E_SHAPE", "No node identity characters remain");
+		taken.add(minted);
+		const marker = `<!-- ^${minted},${desiredWeight} -->`;
+		const existing = taskLineMarkerRange(doc.source, node);
+		if (existing) return {
+			from: existing.start,
+			to: existing.end,
+			insert: marker
+		};
+		const position = lineContentEnd(doc.source, node.label.start);
+		return {
+			from: position,
+			to: position,
+			insert: ` ${marker}`
+		};
+	}
+	const range = identity.range;
+	if (referenced) return {
+		from: range.start,
+		to: range.end,
+		insert: `<!-- ^${identity.id} -->`
+	};
+	return markerRemoval(doc.source, range);
+}
+function assignEven(low, high, count) {
+	const total = high - low + 1;
+	const result = [];
+	for (let index = 1; index <= count; index += 1) result.push(low + Math.floor(index * total / (count + 1)));
+	return result;
+}
+function rebalanceAssignments(targetEntries, movedId) {
+	const anchors = [];
+	targetEntries.forEach((entry, index) => {
+		if (entry.weight === null && entry.nodeId !== movedId) anchors.push({
+			index,
+			weight: entry.defaultWeight
+		});
+	});
+	const assignments = /* @__PURE__ */ new Map();
+	const segments = [];
+	if (anchors.length === 0) segments.push({
+		start: 0,
+		end: targetEntries.length,
+		low: 1,
+		high: 0
+	});
+	else {
+		const first = anchors[0];
+		if (first.index > 0) segments.push({
+			start: 0,
+			end: first.index,
+			low: 1,
+			high: first.weight - 1
+		});
+		for (let index = 0; index < anchors.length - 1; index += 1) {
+			const current = anchors[index];
+			const next = anchors[index + 1];
+			if (next.index > current.index + 1) segments.push({
+				start: current.index + 1,
+				end: next.index,
+				low: current.weight + 1,
+				high: next.weight - 1
+			});
+		}
+		const last = anchors[anchors.length - 1];
+		if (last.index < targetEntries.length - 1) {
+			const count = targetEntries.length - 1 - last.index;
+			const low = last.weight + 1;
+			const maxSpan = low + count * TASK_WEIGHT_GAP;
+			segments.push({
+				start: last.index + 1,
+				end: targetEntries.length,
+				low,
+				high: Math.min(MAX_WEIGHT, maxSpan)
+			});
+		}
+	}
+	for (const segment of segments) {
+		const entries = targetEntries.slice(segment.start, segment.end);
+		const high = entries.length > 0 && segment.high <= 0 ? Math.min(MAX_WEIGHT, (entries.length + 1) * TASK_WEIGHT_GAP) : segment.high;
+		const weights = assignEven(segment.low, high, entries.length);
+		entries.forEach((entry, index) => {
+			assignments.set(entry.nodeId, Number(weights[index]));
+		});
+	}
+	return assignments;
+}
+function planMoveTask(doc, nodeId, index, random) {
+	const node = doc.nodes.get(nodeId);
+	if (!node) throw new EditError("E_NODE", `No node with id ${nodeId}`, nodeId);
+	const allEntries = taskEntries(doc);
+	const moved = allEntries.find((entry) => entry.nodeId === nodeId);
+	if (!moved || !isTaskNode(doc, node)) throw new EditError("E_INVALID_COMMAND", "The node is not a task", nodeId);
+	const ordered = orderedTaskEntries(doc);
+	if (!Number.isInteger(index) || index < 0 || index >= ordered.length) throw new EditError("E_INVALID_COMMAND", "Task index is out of range", nodeId);
+	const selection = {
+		kind: "source",
+		offset: node.label.start
+	};
+	if (ordered.findIndex((entry) => entry.nodeId === nodeId) === index) return {
+		edits: [],
+		selection,
+		verify: noopVerify
+	};
+	const remaining = ordered.filter((entry) => entry.nodeId !== nodeId);
+	const targetEntries = [
+		...remaining.slice(0, index),
+		moved,
+		...remaining.slice(index)
+	];
+	const targetIds = targetEntries.map((entry) => entry.nodeId);
+	const defaultWeights = /* @__PURE__ */ new Map();
+	for (const entry of allEntries) defaultWeights.set(entry.nodeId, entry.nodeId === nodeId ? entry.defaultWeight : entry.effectiveWeight);
+	const sortedDefault = sortedTaskIds(doc, defaultWeights);
+	const assignments = /* @__PURE__ */ new Map();
+	if (sortedDefault.join("\0") === targetIds.join("\0")) assignments.set(nodeId, null);
+	else {
+		const previous = index > 0 ? remaining[index - 1] : void 0;
+		const next = index < remaining.length ? remaining[index] : void 0;
+		let candidate = null;
+		if (!previous) {
+			const firstWeight = next.effectiveWeight;
+			const top = Math.max(1, Math.floor(firstWeight / 2));
+			if (top >= 1 && top < firstWeight) candidate = top;
+		} else if (!next) {
+			const bottom = previous.effectiveWeight + TASK_WEIGHT_GAP;
+			if (Number.isSafeInteger(bottom) && bottom <= MAX_WEIGHT) candidate = bottom;
+		} else if (next.effectiveWeight - previous.effectiveWeight >= 2) candidate = previous.effectiveWeight + Math.floor((next.effectiveWeight - previous.effectiveWeight) / 2);
+		if (candidate === null) {
+			const rebalanced = rebalanceAssignments(targetEntries, nodeId);
+			for (const [id, weight] of rebalanced) assignments.set(id, weight);
+		} else assignments.set(nodeId, candidate);
+	}
+	const referenced = referencedIdentitySet(doc);
+	const taken = new Set(doc.identities.keys());
+	const randomSource = random ?? Math.random;
+	const edits = [];
+	for (const [id, weight] of assignments) {
+		const taskNode = doc.nodes.get(id);
+		edits.push(planMarkerEdit(doc, taskNode, weight, referenced.has(taskNode.identity?.id ?? ""), randomSource, taken));
+	}
+	return {
+		edits,
+		selection,
+		verify(next) {
+			if (orderedTaskEntries(next).map((entry) => entry.nodeId).join("\0") !== targetIds.join("\0")) throw new EditError("E_SHAPE", "The task order did not survive parsing");
+		}
+	};
+}
 // src/commands.ts
 function applyCommand(doc, command) {
 	const plan = planCommand(doc, command);
@@ -944,6 +1503,11 @@ function planCommand(doc, command) {
 	if (command.type === "deleteEdge") return planDeleteEdge(doc, command.from, command.to);
 	if (command.type === "setEdgeLabel") return planSetEdgeLabel(doc, command.from, command.to, command.label);
 	if (command.type === "setLayout") return planSetLayout(doc, command.layout, command.node);
+	if (command.type === "moveTask") return planMoveTask(doc, command.node, command.index, command.random);
+	if (command.type === "setTaskPanel") return planSetTaskPanel(doc, {
+		open: command.open,
+		hideCompleted: command.hideCompleted
+	}, command.node);
 	const node = nodeOf(doc, command.node);
 	switch (command.type) {
 		case "setLabel": return planSetLabel(doc, node, command.text);
@@ -2050,7 +2614,7 @@ function planDeleteEdge(doc, fromRef, toRef) {
 	const drop = [];
 	for (const id of doc.order) {
 		const identity = doc.nodes.get(id)?.identity;
-		if (!identity || identity.range === null) continue;
+		if (!identity || identity.range === null || identity.weight !== null) continue;
 		if (!referenced.has(identity.id)) drop.push({
 			nodeId: id,
 			range: identity.range
@@ -2209,7 +2773,7 @@ function planDeleteGroup(doc, groupIndex) {
 	const drop = [];
 	for (const id of doc.order) {
 		const identity = doc.nodes.get(id)?.identity;
-		if (!identity || identity.range === null) continue;
+		if (!identity || identity.range === null || identity.weight !== null) continue;
 		if (!referenced.has(identity.id)) drop.push({
 			nodeId: id,
 			range: identity.range
@@ -2271,4 +2835,4 @@ function planSetGroupLabel(doc, groupIndex, rawText) {
 		}
 	};
 }
-export { EditError, appendGraphSplice, applyCommand, applySplices, copyBlock, graphBlockSplices, lineEnding, mapOffset, markerRemovalSplices, mergeGraphSplice, planCommand, planSetLayout, readPastedGraph, removeGraphNodes, rootHeadingRefusal, subtreeIds, validateCandidate };
+export { EditError, appendGraphSplice, applyCommand, applySplices, copyBlock, graphBlockSplices, lineEnding, mapOffset, markerRemovalSplices, mergeGraphSplice, planCommand, planMoveTask, planSetLayout, planSetTaskPanel, readPastedGraph, removeGraphNodes, rootHeadingRefusal, subtreeIds, validateCandidate };

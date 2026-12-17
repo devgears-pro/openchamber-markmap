@@ -43,6 +43,7 @@ Orca opens `.markmap.md`, `.mm.md`, and `.mindmap.md` files in the Markmap edito
 ## From outline to project map
 
 - **Shape the plan.** Drag a branch, move several siblings together, or switch to a tree, two-sided map, or org chart. Keep details in notes instead of stretching topic labels.
+- **Order the next tasks.** Open the **Tasks** panel to see task-marker nodes in priority order, hide completed rows, or drag a task to set its priority in a trailing identity comment. The panel state lives in frontmatter, and read-only maps keep panel toggles local.
 - **Show what depends on what.** Draw a named frame around related work and connect topics with dashed arrows that find a route around other nodes when there is room.
 - **See the plan in chat.** In OpenChamber, ask an assistant to show a `Mindmap` in a reply. Pan and zoom the read-only map there, or open a Markdown file in Files when it is time to edit.
 

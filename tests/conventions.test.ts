@@ -59,6 +59,24 @@ describe('R-38 convention diagnostics', () => {
     expect(result.stderr).toContain('connect "a" to itself');
   });
 
+  test('[R-38] CLI validator fails and reports invalid task weights', () => {
+    for (const source of [
+      '# Root\n\n- ○ Task <!-- ^a,0 -->\n',
+      '# Root <!-- ^r,10 -->\n\n- ○ Task\n',
+      '# Root\n\n- Note <!-- ^n,10 -->\n',
+    ]) {
+      const file = join(tempDir, 'invalid-weight.markmap.md');
+      writeFileSync(file, source);
+      const result = spawnSync('bun', [script, file], {
+        cwd: root,
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('E_IDENTITY');
+      expect(result.stderr).toContain('weight');
+    }
+  });
+
   test('[R-38] CLI validator runs across repository dev files by default', () => {
     const result = spawnSync('bun', [script], {
       cwd: root,

@@ -48,4 +48,16 @@ describe('map options', () => {
     expect(resolved.warnings.length).toBeGreaterThan(0);
     expect(resolved.layout).toBe('two-sided');
   });
+
+  test('[R-43] does not treat persisted task panel state as an unknown map option', () => {
+    const resolved = optionsFor('dark', {
+      markmap: {
+        colorScheme: 'light',
+        tasks: { open: true, hideCompleted: true },
+      },
+    });
+
+    expect(resolved.warnings).toEqual([]);
+    expect(resolved.options.colorScheme).toBe('dark');
+  });
 });

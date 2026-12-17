@@ -82,6 +82,12 @@ groups:
 
 The convention validator flags malformed, duplicate, or dangling graph data without blocking rendering or rewriting the file. The editor keeps graph references consistent when nodes are renamed, moved, copied, or deleted.
 
+### Task panel and priorities
+
+Choose **Tasks** in the map toolbar to open a flat panel of non-root nodes whose labels start with a task marker (`○`, `◔`, `◑`, `◐`, `◕`, `◓`, or `✅`). The header counts completed tasks and has a control to hide or show completed rows. Click a row to select and center its node; folded ancestors unfold. GFM checkbox items are not tasks.
+
+Tasks are ordered by priority: the default is the one-based pre-order task index times `1_000_000`, and an explicit trailing identity comment such as `<!-- ^d1,250000 -->` overrides it. Drag a row in an editable map to change its priority; dropping on the default position removes the weight, and a drop that runs out of integer space rebalances explicit weights between unweighted task anchors. The panel state is stored in `markmap.tasks.open` and `markmap.tasks.hideCompleted` only when non-default; read-only maps keep panel toggles local. A task marker's state is display-only in the panel and changes on the map.
+
 ### Create and edit graph controls
 
 In an editable map, select a node and drag its connection handle to another node to create a directed relationship. Click an arrow to select it. Press **Enter** to edit its label. Press **Delete** or **Backspace** to remove it. Relationship paths prefer clear routes around visible nodes and adapt to layout changes and folding.
@@ -104,6 +110,7 @@ A saved group boundary and a temporary sibling selection are separate controls. 
 | Select or clear a sibling                   | Cmd/Ctrl-click                 |
 | Select a sibling range                      | Shift-click                    |
 | Move a branch or selected siblings          | Drag a node                    |
+| Reorder a focused task row in the panel     | Alt+Up or Alt+Down             |
 | Move selected siblings                      | Cmd/Ctrl+Shift+Up or Down      |
 | Make a node a child of its previous sibling | Cmd/Ctrl+Shift+Left            |
 | Move a node after its parent                | Cmd/Ctrl+Shift+Right           |

@@ -191,6 +191,159 @@ const MARKMAP_CSS = `
     padding-left: 6px;
     border-left: 1px solid var(--oc-border, #34343c);
   }
+  .mm-tasks-menu {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding-left: 6px;
+    border-left: 1px solid var(--oc-border, #34343c);
+  }
+  .mm-task-toolbar-button[aria-pressed="true"] {
+    background: var(--oc-hover, rgba(255, 255, 255, 0.06));
+    color: var(--oc-fg, #ececf1);
+  }
+  .mm-task-panel {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    width: 300px;
+    max-width: calc(100% - 24px);
+    max-height: 55%;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--oc-border, #34343c);
+    border-radius: calc(var(--oc-radius, 9px) - 1px);
+    background: var(--oc-elevated, #25252c);
+    color: var(--oc-fg, #ececf1);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+    font: 400 12.5px/1.35 var(--oc-font, system-ui, -apple-system, "Segoe UI", sans-serif);
+    user-select: none;
+  }
+  .mm-task-panel[hidden] {
+    display: none;
+  }
+  .mm-task-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 34px;
+    padding: 0 6px 0 10px;
+    border-bottom: 1px solid var(--oc-border, #34343c);
+  }
+  .mm-task-title {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .mm-task-count {
+    color: var(--oc-muted, #8d8d99);
+    font-size: 11px;
+  }
+  .mm-task-hide {
+    margin-left: auto;
+    width: 24px;
+    height: 24px;
+  }
+  .mm-task-hide[aria-pressed="true"] {
+    background: var(--oc-hover, rgba(255, 255, 255, 0.06));
+    color: var(--oc-fg, #ececf1);
+  }
+  .mm-task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  .mm-task-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    height: 32px;
+    padding: 0 10px 0 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mm-task-row:hover {
+    background: var(--oc-hover, rgba(255, 255, 255, 0.06));
+  }
+  .mm-task-row:focus-visible {
+    outline: 2px solid var(--oc-focus, #6ea8fe);
+    outline-offset: -2px;
+  }
+  .mm-task-row-selected {
+    box-shadow: inset 0 0 0 1.5px var(--oc-success, #12b76a);
+  }
+  .mm-task-row-done .mm-task-label {
+    text-decoration: line-through;
+    color: var(--oc-muted, #8d8d99);
+  }
+  .mm-task-row-done .mm-task-state {
+    opacity: 0.72;
+  }
+  .mm-task-row-dragging {
+    opacity: 0.4;
+  }
+  .mm-task-row.mm-task-drop-before::before,
+  .mm-task-row.mm-task-drop-after::after {
+    content: "";
+    position: absolute;
+    right: 8px;
+    left: 8px;
+    z-index: 2;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--oc-success, #12b76a);
+  }
+  .mm-task-row.mm-task-drop-before::before {
+    top: -1px;
+  }
+  .mm-task-row.mm-task-drop-after::after {
+    bottom: -1px;
+  }
+  .mm-task-grip {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 14px;
+    height: 24px;
+    color: var(--oc-muted, #8d8d99);
+    opacity: 0.55;
+    cursor: grab;
+    touch-action: none;
+  }
+  .mm-task-row:hover .mm-task-grip {
+    opacity: 1;
+  }
+  .mm-task-state {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  .mm-task-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mm-task-empty {
+    padding: 10px;
+    color: var(--oc-muted, #8d8d99);
+    font-size: 12px;
+  }
+  .mm-task-empty-hidden {
+    display: none;
+  }
   .mm-marker-toolbar-button {
     display: grid;
     place-items: center;

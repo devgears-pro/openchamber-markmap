@@ -38,11 +38,108 @@ function noteText(doc, node, note) {
 function notesText(doc, node) {
 	return normalizeNoteText([...node.notes].toSorted((a, b) => a.range.start - b.range.start).map((note) => noteText(doc, node, note)).join("\n\n"));
 }
+// src/tasks.ts
+var TASK_MARKERS = [
+	"○",
+	"◔",
+	"◑",
+	"◐",
+	"◕",
+	"◓",
+	"✅"
+];
+var TASK_WEIGHT_GAP = 1e6;
+function taskMarkerOf(text) {
+	const trimmed = text.trimStart();
+	for (const marker of TASK_MARKERS) if (trimmed.startsWith(marker)) return marker;
+	return null;
+}
+function taskTitleOf(text) {
+	const trimmed = text.trimStart();
+	const marker = taskMarkerOf(trimmed);
+	if (marker === null) return trimmed.trim();
+	return trimmed.slice(marker.length).trim();
+}
+function labelOf(doc, node) {
+	const label = node.label;
+	return label ? doc.source.slice(label.start, label.end) : "";
+}
+function taskMarkerOfNode(doc, node) {
+	if (node.id === doc.root || node.list?.checked != null) return null;
+	return taskMarkerOf(labelOf(doc, node));
+}
+function isTaskNode(doc, node) {
+	return taskMarkerOfNode(doc, node) !== null;
+}
+function taskEntries(doc) {
+	const entries = [];
+	let index = 0;
+	doc.order.forEach((id) => {
+		const node = doc.nodes.get(id);
+		if (!node) return;
+		const marker = taskMarkerOfNode(doc, node);
+		if (marker === null) return;
+		index += 1;
+		const label = labelOf(doc, node);
+		const defaultWeight = index * TASK_WEIGHT_GAP;
+		const weight = node.identity?.weight ?? null;
+		entries.push({
+			nodeId: node.id,
+			marker,
+			title: taskTitleOf(label),
+			completed: marker === "✅",
+			defaultWeight,
+			weight,
+			effectiveWeight: weight ?? defaultWeight
+		});
+	});
+	return entries;
+}
+function orderedTaskEntries(doc) {
+	return taskEntries(doc).map((entry, index) => ({
+		entry,
+		index
+	})).toSorted((left, right) => left.entry.effectiveWeight - right.entry.effectiveWeight || left.index - right.index).map((item) => item.entry);
+}
+function isRecord$1(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function readTaskPanelState(frontmatter) {
+	const empty = {
+		open: false,
+		hideCompleted: false
+	};
+	if (!isRecord$1(frontmatter)) return empty;
+	const markmap = frontmatter["markmap"];
+	if (!isRecord$1(markmap)) return empty;
+	const tasks = markmap["tasks"];
+	if (!isRecord$1(tasks)) return empty;
+	return {
+		open: tasks["open"] === true,
+		hideCompleted: tasks["hideCompleted"] === true
+	};
+}
+function taskPanelStateError(frontmatter) {
+	if (!isRecord$1(frontmatter)) return null;
+	const markmap = frontmatter["markmap"];
+	if (markmap === void 0 || markmap === null) return null;
+	if (!isRecord$1(markmap)) return "markmap must be a mapping";
+	const tasks = markmap["tasks"];
+	if (tasks === void 0 || tasks === null) return null;
+	if (!isRecord$1(tasks)) return "markmap.tasks must be a mapping";
+	for (const key of ["open", "hideCompleted"]) {
+		const value = tasks[key];
+		if (value === void 0) continue;
+		if (typeof value !== "boolean") return `markmap.tasks.${key} must be a boolean`;
+	}
+	return null;
+}
 // src/conventions.ts
 var IDENTITY_COMMENT = /<!--[ \t]*\^([\s\S]*?)-->/g;
 var GRAPH_ANY = /<!--[ \t]*markmap:[ \t]*graph\b/g;
 var GRAPH_START = /^<!--[ \t]*markmap:[ \t]*graph(?=[ \t\r\n]|-->)/;
 var ID = /^[A-Za-z0-9]{1,3}$/;
+var WEIGHT = /^[1-9][0-9]*$/;
 var REF = /^(?:root|[A-Za-z0-9]{1,3})$/;
 var ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 var UNSAFE = /<!--|-->/;
@@ -281,7 +378,8 @@ function readIdentities(source, nodes, order, rootId, bodyStart, graphBlock, iss
 	identities.set("root", rootId);
 	if (nodes.has(rootId)) markers.set(rootId, {
 		id: "root",
-		range: null
+		range: null,
+		weight: null
 	});
 	const lineNodes = /* @__PURE__ */ new Map();
 	for (const id of order) {
@@ -331,21 +429,40 @@ function readIdentities(source, nodes, order, rootId, bodyStart, graphBlock, iss
 				addIssue(issues, "E_IDENTITY", "The root identity is reserved", range, node.id);
 				continue;
 			}
-			if (!ID.test(comment.payload)) {
+			const comma = comment.payload.indexOf(",");
+			const idPart = comma === -1 ? comment.payload : comment.payload.slice(0, comma);
+			if (!ID.test(idPart)) {
 				addIssue(issues, "E_IDENTITY", "A node identity is one to three alphanumeric characters", range, node.id);
 				continue;
+			}
+			let weight = null;
+			if (comma !== -1) {
+				const rawWeight = comment.payload.slice(comma + 1);
+				if (!WEIGHT.test(rawWeight) || !Number.isSafeInteger(Number(rawWeight))) {
+					addIssue(issues, "E_IDENTITY", "A task weight must be a positive safe integer without leading zeros", range, node.id);
+					continue;
+				}
+				weight = Number(rawWeight);
 			}
 			if (!isFinalToken(source, comment)) {
 				addIssue(issues, "E_IDENTITY", "A node identity marker must be the last token on the node line", range, node.id);
 				continue;
 			}
+			if (weight !== null) {
+				const label = source.slice(node.label.start, node.label.end);
+				if (!label.trimStart() || node.list?.checked != null || taskMarkerOf(label) === null) {
+					addIssue(issues, "E_IDENTITY", "A task weight can be set only on a task node", range, node.id);
+					weight = null;
+				}
+			}
 			const identity = {
-				id: comment.payload,
-				range
+				id: idPart,
+				range,
+				weight
 			};
 			markers.set(node.id, identity);
-			if (identities.has(comment.payload)) addIssue(issues, "E_IDENTITY", `The node identity "${comment.payload}" is declared more than once`, range, node.id);
-			else identities.set(comment.payload, node.id);
+			if (identities.has(idPart)) addIssue(issues, "E_IDENTITY", `The node identity "${idPart}" is declared more than once`, range, node.id);
+			else identities.set(idPart, node.id);
 			continue;
 		}
 		if (insideNode(comment.start, nodes)) {
@@ -416,7 +533,7 @@ function validateGraph(graph, valid, identities, nodes, rootId, issues) {
 	for (const id of nodes.keys()) {
 		const identity = nodes.get(id)?.identity;
 		if (!identity || identity.range === null) continue;
-		if (!referenced.has(identity.id)) addIssue(issues, "E_IDENTITY", `The node identity "${identity.id}" is not referenced by an edge or a group`, identity.range, id);
+		if (identity.weight === null && !referenced.has(identity.id)) addIssue(issues, "E_IDENTITY", `The node identity "${identity.id}" is not referenced by an edge or a group`, identity.range, id);
 	}
 }
 function descendants(nodes, id) {
@@ -891,4 +1008,4 @@ function assertDocument(doc) {
 	const issues = validateDocument(doc);
 	if (issues.length) throw new ModelError(issues);
 }
-export { HEADING_MARKER, LIST_MARKER, ModelError, assertDocument, buildDocument, buildFromTree, contentIndent, contentNodeCount, firstLine, indentColumns, indentWidth, labelText, lineEnd, lineStart, mintIdentity, newConventionIssues, nodeAtOffset, normalizeNoteText, noteText, notesText, parseDocument, readConventions, serializeGraphBlock, validateConventions, validateDocument };
+export { HEADING_MARKER, LIST_MARKER, ModelError, TASK_MARKERS, TASK_WEIGHT_GAP, assertDocument, buildDocument, buildFromTree, contentIndent, contentNodeCount, firstLine, indentColumns, indentWidth, isTaskNode, labelText, lineEnd, lineStart, mintIdentity, newConventionIssues, nodeAtOffset, normalizeNoteText, noteText, notesText, orderedTaskEntries, parseDocument, readConventions, readTaskPanelState, serializeGraphBlock, taskEntries, taskMarkerOf, taskPanelStateError, taskTitleOf, validateConventions, validateDocument };

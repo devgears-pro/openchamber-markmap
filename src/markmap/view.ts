@@ -2,9 +2,13 @@ import { MarkmapEditor, createEditView } from '@markmap/edit-dom';
 import {
   labelText,
   newConventionIssues,
+  orderedTaskEntries,
   parseDocument,
+  readTaskPanelState,
+  taskPanelStateError,
   validateConventions,
   type Issue,
+  type TaskPanelState,
 } from '@markmap/model';
 import type { DrawGroup } from '@markmap/render';
 import { createToolbar } from '@markmap/toolbar';
@@ -21,6 +25,7 @@ import { createToolbarItems } from './toolbar-items';
 import { placeAtFullScale } from './zoom';
 import { createEmptyTopic, type EmptyTopicInstance } from '../ui/empty-topic';
 import { createMarkerPicker, type MarkerPickerInstance } from '../ui/marker-picker';
+import { createTaskPanel } from '../ui/task-panel';
 
 export type { MarkmapColorScheme } from './options';
 
@@ -31,9 +36,12 @@ export type MarkmapSourceChange = {
 
 export type MarkmapView = {
   readonly layout: MarkmapLayout;
+  readonly tasksOpen: boolean;
   readonly toolbar: HTMLDivElement;
   setLayout: (layout: MarkmapLayout) => void;
   onLayoutChange?: (listener: (layout: MarkmapLayout) => void) => () => void;
+  toggleTasks: () => void;
+  onTasksChange?: (listener: (open: boolean) => void) => () => void;
   setColorScheme: (colorScheme: MarkmapColorScheme) => void;
   addMarker: (glyph: string, targetId?: string) => void;
   editNotes: () => void;
@@ -46,6 +54,7 @@ export type MarkmapView = {
 
 export type MarkmapMount = {
   surface: HTMLElement;
+  overlay?: HTMLElement;
   svg: SVGSVGElement;
   markdown: string;
   colorScheme: MarkmapColorScheme;
@@ -86,6 +95,7 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
   let emptyTopic: EmptyTopicInstance | null = null;
   const emptyTopicDisposers: (() => void)[] = [];
   let placement: (() => void) | null = null;
+  let disposeTaskPanel: (() => void) | null = null;
 
   const destroyEmptyTopic = (): void => {
     for (const dispose of emptyTopicDisposers) dispose();
@@ -99,6 +109,8 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
     const parsed = parseDocument(source);
     const resolved = optionsFor(mount.colorScheme, parsed.frontmatter);
     for (const warning of resolved.warnings) mount.onError(warning);
+    const panelError = taskPanelStateError(parsed.frontmatter);
+    if (panelError !== null) mount.onError(panelError);
     const initialIssues = validateConventions(parsed.document);
     if (initialIssues.length > 0) mount.onDiagnostics?.(initialIssues);
     markmap = Markmap.create(mount.svg, parsed.tree, {
@@ -109,6 +121,11 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
     const instance = markmap;
     let layoutName = resolved.layout;
     const layoutListeners = new Set<(layout: MarkmapLayout) => void>();
+    const taskListeners = new Set<(open: boolean) => void>();
+    let currentDoc = parsed.document;
+    let currentFrontmatter = parsed.frontmatter;
+    let panelState = readTaskPanelState(parsed.frontmatter);
+    let panelSelected: string | null = null;
     const applyLayout = (nextLayout: MarkmapLayout): void => {
       if (layoutName === nextLayout) return;
       layoutName = nextLayout;
@@ -210,8 +227,6 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
     };
     toolbar = createToolbar(instance, { items: createToolbarItems(resetView) });
 
-    let currentDoc = parsed.document;
-
     if (mount.editable) {
       const created = new MarkmapEditor({
         source,
@@ -223,8 +238,10 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
           if (nextIssues.length > 0) mount.onDiagnostics?.(nextIssues);
           currentDoc = change.document;
           const parsedDoc = parseDocument(change.source);
+          currentFrontmatter = parsedDoc.frontmatter;
           const nextResolved = optionsFor(mount.colorScheme, parsedDoc.frontmatter);
           applyLayout(nextResolved.layout);
+          applyPanelState(readTaskPanelState(parsedDoc.frontmatter));
           mount.onSource({
             source: change.source,
             selection: change.selection,
@@ -279,6 +296,66 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
         editor: created,
         onNotice: mount.onError,
       });
+    }
+
+    const taskEditor = editor;
+    const moveTask =
+      taskEditor === null
+        ? undefined
+        : (nodeId: string, index: number): void => {
+            taskEditor.moveTask(nodeId, index);
+            taskEditor.focus();
+            renderPanel();
+          };
+    const tasksPanel = createTaskPanel({
+      editable: mount.editable,
+      onSelect: (nodeId) => {
+        if (editor !== null) {
+          editor.selectNode(nodeId);
+          editor.focus();
+        } else {
+          panelSelected = nodeId;
+          instance.focusNode(nodeId, { animate: false });
+        }
+        renderPanel();
+      },
+      onToggleHideCompleted: () => {
+        changePanelState(panelState.open, !panelState.hideCompleted);
+      },
+      onMove: moveTask,
+    });
+    (mount.overlay ?? mount.surface).append(tasksPanel.element);
+    disposeTaskPanel = () => {
+      tasksPanel.destroy();
+    };
+    renderPanel();
+
+    function renderPanel(): void {
+      const selected = editor === null ? panelSelected : editor.selected;
+      tasksPanel.update(orderedTaskEntries(currentDoc), panelState, selected);
+    }
+
+    function applyPanelState(next: TaskPanelState): void {
+      const changed = next.open !== panelState.open;
+      panelState = next;
+      renderPanel();
+      if (changed) {
+        for (const listener of taskListeners) listener(panelState.open);
+      }
+    }
+
+    function changePanelState(open: boolean, hideCompleted: boolean): void {
+      const panelIssue = taskPanelStateError(currentFrontmatter);
+      if (panelIssue !== null) {
+        mount.onError(panelIssue);
+        return;
+      }
+      if (editor === null) {
+        applyPanelState({ open, hideCompleted });
+        return;
+      }
+      if (!editor.setTaskPanelState(open, hideCompleted)) return;
+      editor.focus();
     }
 
     const handleLink = (event: MouseEvent): void => {
@@ -368,6 +445,9 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
       get layout() {
         return layoutName;
       },
+      get tasksOpen() {
+        return panelState.open;
+      },
       toolbar: toolbar.element,
       setLayout: (layout) => {
         if (layout === layoutName) return;
@@ -383,6 +463,15 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
         layoutListeners.add(listener);
         return () => {
           layoutListeners.delete(listener);
+        };
+      },
+      toggleTasks: () => {
+        changePanelState(!panelState.open, panelState.hideCompleted);
+      },
+      onTasksChange: (listener) => {
+        taskListeners.add(listener);
+        return () => {
+          taskListeners.delete(listener);
         };
       },
       setColorScheme: (colorScheme) => {
@@ -414,6 +503,7 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
       snapshotForSave: () => editor?.snapshot() ?? null,
       destroy: () => {
         layoutListeners.clear();
+        taskListeners.clear();
         placement?.();
         placement = null;
         mount.svg.removeEventListener('click', handleLink, true);
@@ -422,6 +512,8 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
         destroyEmptyTopic();
         clipboard?.destroy();
         clipboard = null;
+        disposeTaskPanel?.();
+        disposeTaskPanel = null;
         editor?.destroy();
         editor = null;
         toolbar?.destroy();
@@ -437,6 +529,8 @@ export const createMarkmapView: MarkmapFactory = (mount) => {
     placement = null;
     destroyEmptyTopic();
     clipboard?.destroy();
+    disposeTaskPanel?.();
+    disposeTaskPanel = null;
     editor?.destroy();
     toolbar?.destroy();
     markmap?.destroy();

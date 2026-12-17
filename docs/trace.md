@@ -1,6 +1,6 @@
 # Traceability Map
 
-Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
+Requirements: 45/45 R covered, 11/11 UR covered, 36 proof test files.
 
 ## UR-1 Edit the plan in place
 
@@ -286,6 +286,7 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-22] notifies layout change listeners and allows unsubscription` (tests/markmap-view.test.ts)
 - `[R-22] switches a read-only map without committing an editor` (tests/markmap-view.test.ts)
 - `[R-22] switches the layout and fits the map` (tests/markmap-view.test.ts)
+- `[R-22] preserves task weights and panel keys across a layout switch` (tests/task-state.test.ts)
 
 ### R-30 Pointer move
 
@@ -425,6 +426,7 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-22] notifies layout change listeners and allows unsubscription` (tests/markmap-view.test.ts)
 - `[R-22] switches a read-only map without committing an editor` (tests/markmap-view.test.ts)
 - `[R-22] switches the layout and fits the map` (tests/markmap-view.test.ts)
+- `[R-22] preserves task weights and panel keys across a layout switch` (tests/task-state.test.ts)
 
 ### R-26 Notes editing
 
@@ -449,14 +451,17 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-34] delete keeps a group that still has a root` (tests/graph.test.ts)
 - `[R-34] delete removes affected edges, groups, and unused markers` (tests/graph.test.ts)
 - `[R-34] delete survives a graph block inside the deleted section` (tests/graph.test.ts)
+- `[R-34] drops weights on copy and paste while keeping referenced identities` (tests/graph.test.ts)
 - `[R-34] gives a title or synthetic root the implicit root identity` (tests/graph.test.ts)
 - `[R-34] keeps a marker through rename, reorder, and move` (tests/graph.test.ts)
 - `[R-34] keeps the document bytes through parse and save` (tests/graph.test.ts)
 - `[R-34] mintIdentity grows the id and refuses when the space is exhausted` (tests/graph.test.ts)
 - `[R-34] mintIdentity is deterministic with injected randomness` (tests/graph.test.ts)
 - `[R-34] parses a trailing marker as a node identity` (tests/graph.test.ts)
+- `[R-34] parses and validates task weight markers` (tests/graph.test.ts)
 - `[R-34] parses edges, groups, identities, and leaves no note` (tests/graph.test.ts)
 - `[R-34] preserves existing convention issues through offset-shifting edits` (tests/graph.test.ts)
+- `[R-34] preserves weighted unreferenced markers on cleanup and removes deleted subtrees` (tests/graph.test.ts)
 - `[R-34] rejects a marker in a note fence and frontmatter` (tests/graph.test.ts)
 - `[R-34] rejects a marker on the source-heading root` (tests/graph.test.ts)
 - `[R-34] rejects a marker that is not the final token` (tests/graph.test.ts)
@@ -472,6 +477,7 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-34] rejects self-loop edges` (tests/graph.test.ts)
 - `[R-34] rejects two markers on one line` (tests/graph.test.ts)
 - `[R-34] rejects unsafe HTML delimiters and unknown fields` (tests/graph.test.ts)
+- `[R-34] rejects weights on the root or a non-task node and allows weighted task markers` (tests/graph.test.ts)
 - `[R-34] reports malformed YAML without throwing or becoming a note` (tests/graph.test.ts)
 - `[R-34] subtree copy omits every edge and group that references root` (tests/graph.test.ts)
 - `[R-34] treats the id colon form as a comparison candidate only` (tests/graph.test.ts)
@@ -695,14 +701,17 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-34] delete keeps a group that still has a root` (tests/graph.test.ts)
 - `[R-34] delete removes affected edges, groups, and unused markers` (tests/graph.test.ts)
 - `[R-34] delete survives a graph block inside the deleted section` (tests/graph.test.ts)
+- `[R-34] drops weights on copy and paste while keeping referenced identities` (tests/graph.test.ts)
 - `[R-34] gives a title or synthetic root the implicit root identity` (tests/graph.test.ts)
 - `[R-34] keeps a marker through rename, reorder, and move` (tests/graph.test.ts)
 - `[R-34] keeps the document bytes through parse and save` (tests/graph.test.ts)
 - `[R-34] mintIdentity grows the id and refuses when the space is exhausted` (tests/graph.test.ts)
 - `[R-34] mintIdentity is deterministic with injected randomness` (tests/graph.test.ts)
 - `[R-34] parses a trailing marker as a node identity` (tests/graph.test.ts)
+- `[R-34] parses and validates task weight markers` (tests/graph.test.ts)
 - `[R-34] parses edges, groups, identities, and leaves no note` (tests/graph.test.ts)
 - `[R-34] preserves existing convention issues through offset-shifting edits` (tests/graph.test.ts)
+- `[R-34] preserves weighted unreferenced markers on cleanup and removes deleted subtrees` (tests/graph.test.ts)
 - `[R-34] rejects a marker in a note fence and frontmatter` (tests/graph.test.ts)
 - `[R-34] rejects a marker on the source-heading root` (tests/graph.test.ts)
 - `[R-34] rejects a marker that is not the final token` (tests/graph.test.ts)
@@ -718,6 +727,7 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-34] rejects self-loop edges` (tests/graph.test.ts)
 - `[R-34] rejects two markers on one line` (tests/graph.test.ts)
 - `[R-34] rejects unsafe HTML delimiters and unknown fields` (tests/graph.test.ts)
+- `[R-34] rejects weights on the root or a non-task node and allows weighted task markers` (tests/graph.test.ts)
 - `[R-34] reports malformed YAML without throwing or becoming a note` (tests/graph.test.ts)
 - `[R-34] subtree copy omits every edge and group that references root` (tests/graph.test.ts)
 - `[R-34] treats the id colon form as a comparison candidate only` (tests/graph.test.ts)
@@ -731,6 +741,7 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-38] shows host toast when convention issues are reported` (tests/app.test.ts)
 - `[R-38] CLI validator fails and reports E_GRAPH issues` (tests/conventions.test.ts)
 - `[R-38] CLI validator fails and reports E_IDENTITY issues` (tests/conventions.test.ts)
+- `[R-38] CLI validator fails and reports invalid task weights` (tests/conventions.test.ts)
 - `[R-38] CLI validator runs across repository dev files by default` (tests/conventions.test.ts)
 - `[R-38] CLI validator succeeds on valid markmap files` (tests/conventions.test.ts)
 - `[R-38] does not throw when convention issues exist but onDiagnostics is not provided` (tests/markmap-view.test.ts)
@@ -794,3 +805,58 @@ Requirements: 42/42 R covered, 10/10 UR covered, 32 proof test files.
 - `[R-42] keeps the Orca manifest on the package version` (tests/version-sync.test.ts)
 - `[R-42] lets Release Please update the Orca manifest version` (tests/version-sync.test.ts)
 - `[R-42] teaches the dev preview which files to update` (tests/version-sync.test.ts)
+
+## UR-11 Prioritize tasks from a panel
+
+### R-43 Task panel
+
+- `[R-43] selects and centers a task from the panel and unfolds folded ancestors` (tests/acceptance/tasks.spec.ts)
+- `[R-43] shows a flat task panel with markers, completed rows, filtering, and read-only click centering` (tests/acceptance/tasks.spec.ts)
+- `[R-43] keeps the Tasks button and toggles it on a read-only file` (tests/app.test.ts)
+- `[R-43] toggles the task panel from the toolbar and reflects pressed state` (tests/app.test.ts)
+- `[R-43] opens the task panel from frontmatter state and renders ordered entries` (tests/markmap-view.test.ts)
+- `[R-43] selects and focuses a node from an editable task row` (tests/markmap-view.test.ts)
+- `[R-43] selects, unfolds, and centers a row in a read-only task panel` (tests/markmap-view.test.ts)
+- `[R-43] toggles the panel from the view and notifies listeners` (tests/markmap-view.test.ts)
+- `[R-43] does not treat persisted task panel state as an unknown map option` (tests/options.test.ts)
+- `[R-43] styles the task panel, completed rows, and drop indicators with host tokens` (tests/styles.test.ts)
+- `[R-43] renders labelled Tasks toolbar toggle with pressed state` (tests/task-menu.test.ts)
+- `[R-43] hides completed rows without changing stored order and toggles the control` (tests/task-panel.test.ts)
+- `[R-43] lists rows in order with vector markers, titles, done styling, and selection` (tests/task-panel.test.ts)
+- `[R-43] omits the drag grip and ignores pointer drag on a read-only panel` (tests/task-panel.test.ts)
+- `[R-43] renders a hidden panel until open and shows title, count, and hide control` (tests/task-panel.test.ts)
+- `[R-43] restores focus to the re-rendered row and drops focus when it disappears` (tests/task-panel.test.ts)
+- `[R-43] shows an empty state when there are no visible tasks` (tests/task-panel.test.ts)
+
+### R-44 Task priorities
+
+- `[R-44] drags a task priority and undoes and redoes it in one step` (tests/acceptance/tasks.spec.ts)
+- `[R-44] dropping a weighted task back at its default position removes its marker` (tests/acceptance/tasks.spec.ts)
+- `[R-44] keeps default order when a task weight is invalid and leaves bytes untouched` (tests/acceptance/tasks.spec.ts)
+- `[R-44] rebalances squeezed task weights in one undo step` (tests/acceptance/tasks.spec.ts)
+- `[R-44] reorders a task from a dragged row through the editor` (tests/markmap-view.test.ts)
+- `[R-44] auto-scrolls the list near the top and bottom edges during a drag` (tests/task-panel.test.ts)
+- `[R-44] completes a drag without an onMove callback` (tests/task-panel.test.ts)
+- `[R-44] drags a row down after a neighbor with a drop indicator and suppresses its click` (tests/task-panel.test.ts)
+- `[R-44] drags a row up before and after neighbors with mapped target indexes` (tests/task-panel.test.ts)
+- `[R-44] handles a single row, non-primary buttons, other pointers, and cancel paths` (tests/task-panel.test.ts)
+- `[R-44] handles drops at the ends, no-op drops, and hidden completed rows` (tests/task-panel.test.ts)
+- `[R-44] reorders tasks with Alt+Arrow keys and skips edge or unrelated keys` (tests/task-panel.test.ts)
+- `[R-44] orders tasks by default tree weights, explicit weights, and tree-order ties` (tests/task-state.test.ts)
+- `[R-44] reports invalid or non-task weights and keeps them out of ordering` (tests/task-state.test.ts)
+- `[R-44] sets top, midpoint, bottom, default-reset, and rebalanced priorities` (tests/task-state.test.ts)
+
+### R-45 Task panel state
+
+- `[R-45] persists panel state in frontmatter and restores it through undo, redo, and reopen` (tests/acceptance/tasks.spec.ts)
+- `[R-45] refuses conflicting frontmatter with a notice and unchanged panel state` (tests/acceptance/tasks.spec.ts)
+- `[R-45] refuses non-boolean panel state in editable and read-only maps` (tests/acceptance/tasks.spec.ts)
+- `[R-45] toggles a read-only task panel locally without changing bytes or dirty state` (tests/acceptance/tasks.spec.ts)
+- `[R-45] keeps panel state unchanged when the editor refuses a frontmatter update` (tests/markmap-view.test.ts)
+- `[R-45] refreshes rows and visibility when the editor source changes` (tests/markmap-view.test.ts)
+- `[R-45] reports invalid panel state on open and refuses editable and read-only toggles` (tests/markmap-view.test.ts)
+- `[R-45] toggles a read-only task panel locally without changing the document` (tests/markmap-view.test.ts)
+- `[R-45] toggles hide completed through the editor and filters rows` (tests/markmap-view.test.ts)
+- `[R-45] removes listeners and detaches the panel on destroy` (tests/task-panel.test.ts)
+- `[R-45] removes generated frontmatter and refuses invalid YAML` (tests/task-state.test.ts)
+- `[R-45] writes non-default panel state and preserves frontmatter bytes` (tests/task-state.test.ts)
