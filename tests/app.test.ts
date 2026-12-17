@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { devContext } from '../dev/theme';
 
-import { mountApp, type MarkmapHost, type MountOptions } from '../src/app';
+import {
+  mountOpenChamberEditor as mountApp,
+  type MarkmapHost,
+  type MountOptions,
+} from '../src/hosts/openchamber/editor';
 import type { MarkmapLayout } from '../src/markmap/layouts';
 import type {
   MarkmapColorScheme,
@@ -584,6 +588,13 @@ markmap:
     expect(markmaps.commits()).toBe(0);
     expect(markmaps.snapshots()).toBe(1);
     expect((await host.snapshot()).version).toBe(snapshot.version);
+  });
+
+  test('[R-05] exposes the current snapshot from the mounted editor', () => {
+    const { host, app } = mount();
+    host.emitFile(textFile(SOURCE));
+
+    expect(app.snapshot()).toEqual({ content: SOURCE });
   });
 
   test('[R-20] snapshots an active label draft without a source event', async () => {

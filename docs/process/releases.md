@@ -10,7 +10,7 @@ A merge into `dev` is not a release. `dev` is tested by hand. A stable release p
 
 ## Versioning
 
-- `package.json` is the only version source.
+- `package.json` is the version source. `orca-plugin.json` carries the same version for the Orca manifest, and `dev-version` plus Release Please update both.
 - `dev` gets `<next minor>-dev.<commit count>` on every push. It is a preview, not a release.
 - `main` gets its version from Release Please. A tag is `v` + the version.
 - Before `1.0.0`, a breaking change bumps the minor version. Do not edit the version by hand.
@@ -46,5 +46,6 @@ Use the hotfix path only when `dev` has unreleased work that cannot ship. Otherw
 
 ## Checks
 
-- The release PR changes only `package.json` and `.release-please-manifest.json`.
+- The release PR changes only `package.json`, `orca-plugin.json`, and `.release-please-manifest.json`.
+- Run `orca plugin validate .` and `orca plugin check .` on a machine with Orca before publishing an Orca-aware release.
 - After publishing, check the tag install, the update, and the release page.

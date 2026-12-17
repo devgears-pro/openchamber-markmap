@@ -1,33 +1,25 @@
 import type { Issue } from '@markmap/model';
-import { createFileSaveTracker, type FileEditorSnapshot, type HostClient } from '@openchamber/sdk';
-import { applyHostReady } from '@openchamber/sdk/ui';
 
 import type {
   MarkmapColorScheme,
   MarkmapFactory,
   MarkmapSourceChange,
   MarkmapView,
-} from './markmap/view';
-import { createLayoutMenu } from './ui/layout-menu';
-import { createMarkerMenu } from './ui/marker-menu';
-import { createNotesMenu } from './ui/notes-menu';
-import { createGroupMenu } from './ui/group-menu';
-import { ensureStyles } from './ui/styles';
-
-export type MarkmapHost = Pick<
-  HostClient,
-  | 'onReady'
-  | 'onFileOpen'
-  | 'onFileSnapshot'
-  | 'onFileSaved'
-  | 'reportFileChange'
-  | 'reportFileUnsupported'
-  | 'openUrl'
-  | 'toast'
->;
+} from '../markmap/view';
+import { createGroupMenu } from '../ui/group-menu';
+import { createLayoutMenu } from '../ui/layout-menu';
+import { createMarkerMenu } from '../ui/marker-menu';
+import { createNotesMenu } from '../ui/notes-menu';
+import { ensureStyles } from '../ui/styles';
+import type { EditorHost, EditorSnapshot } from './contract';
 
 export type MountOptions = {
   createMarkmap: MarkmapFactory;
+};
+
+export type EditorMount = {
+  dispose: () => void;
+  snapshot: () => EditorSnapshot;
 };
 
 type State = {
@@ -39,25 +31,6 @@ type State = {
   view: MarkmapView | null;
   renderedScheme: MarkmapColorScheme;
   colorScheme: MarkmapColorScheme;
-  tracker: ReturnType<typeof createFileSaveTracker>;
-};
-
-const textVersion = (text: string): string => {
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `${text.length}:${(hash >>> 0).toString(16)}`;
-};
-
-const byteVersion = (bytes: Uint8Array<ArrayBuffer>): string => {
-  let hash = 2166136261;
-  for (const byte of bytes) {
-    hash ^= byte;
-    hash = Math.imul(hash, 16777619);
-  }
-  return `${bytes.length}:${(hash >>> 0).toString(16)}`;
 };
 
 const element = <K extends keyof HTMLElementTagNameMap>(
@@ -69,11 +42,11 @@ const element = <K extends keyof HTMLElementTagNameMap>(
   return node;
 };
 
-export const mountApp = (
-  host: MarkmapHost,
+export const mountEditor = (
+  host: EditorHost,
   root: HTMLElement,
   options: MountOptions,
-): { dispose: () => void } => {
+): EditorMount => {
   ensureStyles(document);
   root.replaceChildren();
 
@@ -86,7 +59,6 @@ export const mountApp = (
     view: null,
     renderedScheme: 'dark',
     colorScheme: 'dark',
-    tracker: createFileSaveTracker(null),
   };
 
   const stage = element('div', 'mm-stage');
@@ -120,14 +92,10 @@ export const mountApp = (
     stage.append(error);
   };
 
-  const report = (): void => {
-    host.reportFileChange(state.tracker.observe(textVersion(state.text)));
-  };
-
   const updateText = (text: string): void => {
     if (text === state.text) return;
     state.text = text;
-    report();
+    host.onText(text);
   };
 
   const handleSource = (change: MarkmapSourceChange): void => {
@@ -152,13 +120,7 @@ export const mountApp = (
       issues.length === 1
         ? first.message
         : `${issues.length} convention issues: ${issues.map((i) => i.message).join(', ')}`;
-    void host
-      .toast({
-        kind: 'error',
-        message,
-        dismiss: true,
-      })
-      .catch(() => undefined);
+    host.onNotice(message);
   };
 
   const render = (): void => {
@@ -183,13 +145,13 @@ export const mountApp = (
         onError: handleError,
         onDiagnostics: handleDiagnostics,
         onOpenUrl: (url) => {
-          void host.openUrl(url).catch(() => undefined);
+          host.openExternal(url);
         },
       });
       if (!result.ok) {
         state.failure = result.message;
         showError(result.message);
-        host.reportFileUnsupported();
+        host.onUnsupported();
         return;
       }
       state.view = result.view;
@@ -227,42 +189,37 @@ export const mountApp = (
     }
   };
 
-  const snapshot = (): FileEditorSnapshot => {
+  const snapshot = (): EditorSnapshot => {
     if (state.bytes !== null) {
-      return { bytes: state.bytes, version: byteVersion(state.bytes) };
+      return { bytes: state.bytes };
     }
     const content = state.view?.snapshotForSave();
     if (content !== null && content !== undefined) updateText(content);
-    return { content: state.text, version: textVersion(state.text) };
+    return { content: state.text };
   };
 
   const unsubscribe = [
-    host.onReady((context) => {
-      applyHostReady(context, document.documentElement);
-      state.colorScheme = context.theme.mode;
+    host.onReady((mode) => {
+      state.colorScheme = mode;
       if (state.hasFile) render();
     }),
-    host.onFileOpen((file) => {
+    host.onDocument((doc) => {
       destroyView();
-      const text = file.encoding === 'text';
+      const text = doc.encoding === 'text';
       state.hasFile = true;
-      state.readOnly = file.readOnly;
-      state.text = text ? file.content : '';
-      state.bytes = text ? null : file.bytes;
+      state.readOnly = doc.readOnly;
+      state.text = text ? doc.content : '';
+      state.bytes = text ? null : doc.bytes;
       state.failure = text ? null : 'This editor only opens text files.';
-      state.tracker = createFileSaveTracker(textVersion(state.text));
       render();
-      if (!text) host.reportFileUnsupported();
-    }),
-    host.onFileSnapshot(() => snapshot()),
-    host.onFileSaved((version) => {
-      host.reportFileChange({ dirty: state.tracker.markSaved(version), edited: false });
+      if (!text) host.onUnsupported();
     }),
   ];
 
   render();
 
   return {
+    snapshot,
     dispose: () => {
       for (const off of unsubscribe) off();
       destroyView();

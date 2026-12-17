@@ -8,7 +8,14 @@
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
       "draft": true,
-      "force-tag-creation": true
+      "force-tag-creation": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "orca-plugin.json",
+          "jsonpath": "$.version"
+        }
+      ]
     }
   }
 }

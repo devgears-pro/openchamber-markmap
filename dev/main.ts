@@ -1,6 +1,9 @@
 import type { FileEditorChange } from '@openchamber/sdk';
 
-import { mountApp, type MarkmapHost } from '../src/app';
+import {
+  mountOpenChamberEditor as mountApp,
+  type MarkmapHost,
+} from '../src/hosts/openchamber/editor';
 import { createMarkmapView } from '../src/markmap/view';
 import { benchmarkMarkdown } from './benchmark';
 import { devContext } from './theme';

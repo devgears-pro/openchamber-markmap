@@ -15,12 +15,13 @@ const [major = 0, minor = 0] = latest
 const base = `${String(major)}.${String(minor + 1)}.0`;
 const count = execFileSync('git', ['rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim();
 const version = `${base}-dev.${count}`;
-const path = 'package.json';
-const raw = readFileSync(path, 'utf8');
+const paths = ['package.json', 'orca-plugin.json'];
 
-if (!raw.includes(`"version": "${version}"`)) {
+for (const path of paths) {
+  const raw = readFileSync(path, 'utf8');
+  if (raw.includes(`"version": "${version}"`)) continue;
   const next = raw.replace(/"version":\s*"[^"]+"/u, `"version": "${version}"`);
-  if (next === raw) throw new Error('package.json has no version field');
+  if (next === raw) throw new Error(`${path} has no version field`);
   writeFileSync(path, next);
 }
 

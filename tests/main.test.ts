@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   connectHost: vi.fn(),
-  mountApp: vi.fn(),
+  mountOpenChamberEditor: vi.fn(),
   createMarkmapView: vi.fn(),
 }));
 
 vi.mock('@openchamber/sdk', () => ({ connectHost: mocks.connectHost }));
-vi.mock('../src/app', () => ({ mountApp: mocks.mountApp }));
+vi.mock('../src/hosts/openchamber/editor', () => ({
+  mountOpenChamberEditor: mocks.mountOpenChamberEditor,
+}));
 vi.mock('../src/markmap/view', () => ({ createMarkmapView: mocks.createMarkmapView }));
 
 const host = { connected: true };
@@ -28,14 +30,14 @@ describe('editor bootstrap', () => {
     await import('../src/main');
 
     expect(mocks.connectHost).toHaveBeenCalledOnce();
-    expect(mocks.mountApp).toHaveBeenCalledOnce();
-    expect(mocks.mountApp).toHaveBeenCalledWith(host, root, {
+    expect(mocks.mountOpenChamberEditor).toHaveBeenCalledOnce();
+    expect(mocks.mountOpenChamberEditor).toHaveBeenCalledWith(host, root, {
       createMarkmap: mocks.createMarkmapView,
     });
   });
 
   test('[R-07] fails when the host renders no root', async () => {
     await expect(import('../src/main')).rejects.toThrow('Markmap: missing #root');
-    expect(mocks.mountApp).not.toHaveBeenCalled();
+    expect(mocks.mountOpenChamberEditor).not.toHaveBeenCalled();
   });
 });

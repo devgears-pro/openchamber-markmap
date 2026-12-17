@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const bundles = [join(root, 'editor', 'main.js'), join(root, 'chat', 'main.js')];
+const bundles = [
+  join(root, 'editor', 'main.js'),
+  join(root, 'chat', 'main.js'),
+  join(root, 'orca', 'main.js'),
+];
 
 const build = (): void => {
   const result = spawnSync('bun', ['run', 'build'], {

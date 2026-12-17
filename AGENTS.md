@@ -40,8 +40,12 @@ bunx openchamber-guest-check
 
 ## Architecture
 
-- `src/main.ts`: `connectHost()` and mount.
-- `src/app.ts`: host wiring, save tracking, snapshot, theme updates, lifecycle.
+- `src/main.ts`: OpenChamber entry: `connectHost()` and `mountOpenChamberEditor`.
+- `src/orca/main.ts`: Orca entry: `mountOrcaEditor(window.orca, ...)`.
+- `src/core/contract.ts`: `EditorHost`, `EditorDocument`, `EditorSnapshot`, and `ThemeMode`.
+- `src/core/mount.ts`: neutral mount that owns the DOM, map, menus, snapshot, and lifecycle with no host SDK import.
+- `src/hosts/openchamber/editor.ts`: adapter over `HostClient`: ready, file open, snapshot, save tracking, toasts, links, and unsupported fallback.
+- `src/hosts/orca/editor.ts`: adapter over the Orca frame document session and theme; `src/hosts/orca/api.ts` holds the local frame types.
 - `src/chat/block.ts`: host wiring for the read-only chat block: the `onBlock` call, theme updates, notice, and teardown.
 - `src/markmap/view.ts`: the only editor module that creates the editable Markmap instance, toolbar, and editor. It parses Markdown with `parseDocument` and destroys them on file change and dispose.
 - `src/markmap/preview.ts`: the read-only Markmap for the chat block; shares the view options with the editor.
@@ -49,15 +53,16 @@ bunx openchamber-guest-check
 - `src/ui/`: the layout, marker, and notes menus, and the toolbar icons.
 - `src/ui/styles.ts`, `src/chat/styles.ts`: injected stylesheets, host tokens only.
 - `vendor/markmap/`: vendored `core`, `parse`, `model`, `edit`, `edit-dom`, and `render` packages from the editable fork. Their source branch is in `vendor/markmap/README.md`.
-- `editor/`: installable editor entry: `index.html` and the built `main.js`.
-- `chat/`: installable chat block entry: `index.html` and the built `main.js`.
+- `editor/`: installable OpenChamber editor entry: `index.html` and the built `main.js`.
+- `chat/`: installable OpenChamber chat block entry: `index.html` and the built `main.js`.
+- `orca/`: installable Orca custom editor entry: `index.html` and the built `main.js`.
 - `dev/`: Vite harness, synthetic samples, and host theme tokens for screenshots.
 - `tmp/`: generated screenshots from `bun run screenshots`; do not commit.
 - `tests/`: Vitest unit and DOM tests plus Playwright acceptance tests.
 - `benchmarks/`: the standalone Playwright performance benchmark; it reports p50 and p95 and is not a CI gate.
 - `scripts/`: requirement traceability and reproducible-build checks.
 
-The host owns the file. The editor receives text through `onFileOpen`, returns the current Markdown through `onFileSnapshot`, and reports dirty state through `reportFileChange`. Nodes are edited directly on the map; there is no Markdown sidebar, custom parser, layout engine, serializer, or palette in `src/`.
+The host owns the file. The neutral core only renders text and reports changes through `EditorHost`. The OpenChamber adapter receives text through `onFileOpen`, returns the current Markdown through `onFileSnapshot`, and reports dirty state through `reportFileChange`. The Orca adapter receives the document through `document.session()`, sends changes with `change`, and leaves dirty state and saving to Orca. Nodes are edited directly on the map; there is no Markdown sidebar, custom parser, layout engine, serializer, or palette in `src/`.
 
 ## Non-negotiables
 
@@ -79,7 +84,8 @@ The host owns the file. The editor receives text through `onFileOpen`, returns t
 - Destroy the editor, Markmap view, toolbar, listeners, and DOM on file change and dispose.
 - Do not add `any`, type assertions, non-null assertions, `@ts-*` comments, or inline `eslint-disable` comments anywhere. `as const` is allowed; every other `as` is not. ESLint runs the strict type-aware preset over `src`, `tests`, `dev`, `scripts`, and the config files.
 - Do not write comments in code. Tests and docs carry the explanation.
-- `editor/main.js` and `chat/main.js` are committed. Rebuild both and keep the stale-bundle check green.
+- `editor/main.js`, `chat/main.js`, and `orca/main.js` are committed. Rebuild all three and keep the stale-bundle check green.
+- `orca-plugin.json` is the Orca manifest. Keep its version equal to `package.json` and its editor entry at `orca/index.html`.
 - The chat block is read-only. It parses the `markdown` argument and draws a fitted map; it never edits, saves, answers, or reads a file.
 
 ## Cleanup
@@ -110,6 +116,7 @@ Before the final reply:
 ## Reference
 
 - OpenChamber SDK: `@openchamber/sdk`. An OpenChamber source checkout is useful for reference but is not part of this repository.
+- Orca plugins: <https://github.com/stablyai/orca/blob/main/docs/reference/plugin-authoring.md>.
 - Markmap: <https://markmap.js.org/> and <https://github.com/markmap/markmap>.
 - Editable fork: <https://github.com/mmospanenko/markmap/tree/dev>.
 - Requirement tree: `docs/requirements.md`.
