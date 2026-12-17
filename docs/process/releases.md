@@ -33,7 +33,7 @@ A merge into `dev` is not a release. `dev` is tested by hand. A stable release p
 6. Edit the draft body, then publish with `gh release edit <tag> --draft=false`.
 7. Install from the tag in a clean profile and confirm the update.
 8. Close the release issue after the tag install is verified.
-9. Do not merge `main` back into `dev`.
+9. Merge `main` back into `dev` so `.release-please-manifest.json` stays synced with the released version; `dev-version` updates `package.json` to the next `-dev.N` preview on push.
 
 ## Hotfix
 
